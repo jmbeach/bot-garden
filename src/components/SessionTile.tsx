@@ -191,7 +191,7 @@ interface SessionTileProps {
   tick?: number;
 }
 
-// @spec CARD-ID-003, CARD-MODE-003, CARD-AGE-004, TRANSCRIPT-SHOW-001, TRANSCRIPT-SHOW-002, TRANSCRIPT-SHOW-003
+// @spec CARD-ID-003, CARD-MODE-003, CARD-AGE-004, TRANSCRIPT-SHOW-001, TRANSCRIPT-SHOW-002, TRANSCRIPT-SHOW-003, TRANSCRIPT-SHOW-004
 export default function SessionTile({ session, onNavigate }: SessionTileProps) {
   const preview = getTranscriptPreview(session.last_lines);
   const isDark = useCurrentTheme() === "dark";
@@ -248,7 +248,7 @@ export default function SessionTile({ session, onNavigate }: SessionTileProps) {
       {preview && (
         <div
           data-testid="transcript-preview"
-          className="mt-3 bg-gray-900 dark:bg-black rounded-lg p-3 max-h-24 overflow-y-auto font-mono text-xs text-green-400 dark:text-green-300 border border-gray-700 dark:border-gray-600 whitespace-pre-wrap"
+          className="mt-3 bg-gray-900 dark:bg-black rounded-lg p-3 max-h-24 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--color-gray-500)_transparent] font-mono text-xs text-green-400 dark:text-green-300 border border-gray-700 dark:border-gray-600 whitespace-pre-wrap"
         >
           <span className="text-gray-500">
             {preview.role === "user" ? "You: " : "Agent: "}
