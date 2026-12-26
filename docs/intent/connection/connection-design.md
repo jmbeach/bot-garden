@@ -19,6 +19,8 @@ The key is saved as `bot-garden-token`. One saved under the project's earlier na
 
 **Disconnect** forgets the saved key, closes the connection, empties the session list, and returns to the form.
 
+The Disconnect link sits quietly in the header, but is always readable. The header is translucent and cards scroll beneath it, some with dark previews, so in light mode the link is dark enough to read whatever is behind the header.
+
 ## Connection lifecycle
 
 ```mermaid
@@ -90,7 +92,9 @@ Requests go to `http://127.0.0.1:3456` with the key as a bearer token. Each repo
 
 ## Relies on
 
-Every owner here is [botsignal](https://github.com/jmbeach/botsignal), whose decisions are published in its `docs/intent/`. All are unpinned: the tests here use hand-written events and responses.
+- The color of the Disconnect link is chosen against the page's backdrop as seen through the header (`theme` § Backdrop, THEME-BACKDROP-002 and THEME-BACKDROP-004). Pinned by "is readable in the light header" and "is readable in the dark header" in `src/__tests__/DisconnectLink.test.tsx`.
+
+The other owner is [botsignal](https://github.com/jmbeach/botsignal), whose decisions are published in its `docs/intent/`. Reliance on it is unpinned: the tests here use hand-written events and responses.
 
 - The list is built from the event stream (`websocket` § Snapshot and event frames, WS-015 to WS-022).
 - Missed events are recovered from a fresh snapshot (`websocket` § Lag recovery and lifecycle, WS-023).
