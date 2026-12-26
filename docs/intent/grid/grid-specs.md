@@ -21,6 +21,7 @@ Design: [grid-design.md](grid-design.md)
 
 - [x] **GRID-EMPTY-001**: While connected to botsignal with an empty session list, the grid shall say that there are no active sessions.
 - [x] **GRID-EMPTY-002**: While not connected to botsignal with an empty session list, the grid shall say that it is waiting for botsignal.
+- [x] **GRID-EMPTY-003**: While in light mode, the grid shall show each line of the empty-list message with a contrast of at least 4.5:1 against every color of the page's backdrop.
 
 ## Refresh
 

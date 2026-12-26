@@ -37,6 +37,15 @@ describe("floral pattern", () => {
     expect(rule(".dark body::before")).toMatch(/filter:/);
   });
 
+  // The page's color is laid over the pattern, hiding all but a fifth of it.
+  // @spec THEME-BACKDROP-004
+  it("shows at a fifth of its strength in light mode", () => {
+    expect(rule("body")).toMatch(/background-color:\s*#fdf6e3;/);
+    expect(rule("body")).toMatch(
+      /background-image:\s*linear-gradient\(\s*rgb\(253 246 227 \/ 80%\),\s*rgb\(253 246 227 \/ 80%\)\s*\),\s*url\("\/floral-pattern\.svg"\);/,
+    );
+  });
+
   // The light version is the body's own background, which is always behind.
   // @spec THEME-BACKDROP-003
   it("stays behind the page and lets clicks through in dark mode", () => {
