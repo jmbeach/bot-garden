@@ -337,9 +337,10 @@ function App() {
                   </svg>
                 )}
               </button>
+              {/* @spec CONN-KEY-009, CONN-KEY-010 */}
               <button
                 onClick={() => forgetKey(false)}
-                className="text-xs text-stone-400 hover:text-stone-700 transition-colors cursor-pointer dark:hover:text-stone-200"
+                className="text-xs text-stone-700 hover:text-stone-900 transition-colors cursor-pointer dark:text-stone-400 dark:hover:text-stone-200"
               >
                 Disconnect
               </button>

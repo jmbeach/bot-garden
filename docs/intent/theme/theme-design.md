@@ -27,7 +27,7 @@ The right theme is in place before anything is drawn, so a reload in dark mode n
 
 The page has a floral pattern behind it and flowers around the API key form, each with a version for light and dark. They are decoration: they never cover text or take clicks.
 
-Some text sits directly on the floral pattern, with no card behind it. The pattern is therefore faded in both themes, enough to stay recognizable as flowers without competing with that text. In light mode it shows at a fifth of its full strength over the page's cream background. Text placed on it still has to be dark enough to read over the darkest leaf, which each component sees to for its own text.
+Some text sits directly on the floral pattern, with no card behind it. The pattern is therefore faded in both themes, enough to stay recognizable as flowers without competing with that text. In light mode it shows at a fifth of its full strength over the page's cream background. Text placed on either version still has to be readable over all of its colors, which each component sees to for its own text.
 
 ## Decisions & Alternatives
 

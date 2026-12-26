@@ -12,7 +12,7 @@ interface SessionGridProps {
   token?: string;
 }
 
-// @spec GRID-LAYOUT-002, GRID-EMPTY-002, GRID-EMPTY-003, GRID-REFRESH-001
+// @spec GRID-LAYOUT-002, GRID-EMPTY-002, GRID-EMPTY-003, GRID-EMPTY-004, GRID-REFRESH-001
 export default function SessionGrid({
   sessions,
   connected,
@@ -36,9 +36,9 @@ export default function SessionGrid({
         data-testid="session-grid"
         className="flex flex-col items-center justify-center py-24 text-center"
       >
-        <div className="w-16 h-16 rounded-full bg-white/60 border border-stone-200 flex items-center justify-center mb-4">
+        <div className="w-16 h-16 rounded-full bg-white/60 border border-stone-200 dark:bg-gray-800/60 dark:border-gray-700 flex items-center justify-center mb-4">
           <svg
-            className="w-8 h-8 text-stone-400"
+            className="w-8 h-8 text-stone-500 dark:text-stone-400"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -54,7 +54,7 @@ export default function SessionGrid({
         <p className="text-stone-600 text-lg font-medium dark:text-stone-300">
           {connected ? "No active sessions" : "Waiting for botsignal"}
         </p>
-        <p className="text-stone-600 text-sm mt-1 dark:text-stone-500">
+        <p className="text-stone-600 text-sm mt-1 dark:text-stone-300">
           {connected
             ? "Sessions will appear here when your coding agents start"
             : "Sessions will appear here once the dashboard is connected"}

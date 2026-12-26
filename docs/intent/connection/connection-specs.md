@@ -12,6 +12,8 @@ Design: [connection-design.md](connection-design.md)
 - [x] **CONN-KEY-006**: When the page loads with an API key saved only as `claude-garden-token`, the dashboard shall move it to `bot-garden-token` and connect with it.
 - [x] **CONN-KEY-007**: When the page loads with API keys saved as both `bot-garden-token` and `claude-garden-token`, the dashboard shall connect with the first and remove the second.
 - [x] **CONN-KEY-008**: When the dashboard forgets the API key, it shall remove both `bot-garden-token` and `claude-garden-token` from the browser.
+- [x] **CONN-KEY-009**: The dashboard shall show the Disconnect link with a contrast of at least 4.5:1 against the header over every color of the page's backdrop, both at rest and while hovered, in light and dark mode.
+- [x] **CONN-KEY-010**: While in light mode, the dashboard shall show the Disconnect link with a contrast of at least 4.5:1 against the header, whatever scrolls beneath it.
 
 ## Socket
 

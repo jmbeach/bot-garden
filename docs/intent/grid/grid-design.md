@@ -37,7 +37,7 @@ An empty list has two meanings, and the dashboard tells them apart:
 
 Claiming there are no sessions while disconnected would show the user something botsignal never said.
 
-The message sits directly on the page's backdrop, so in light mode both of its lines are dark enough to read wherever the flowers fall behind them.
+The message sits directly on the page's backdrop, so in both themes its two lines are colored to be read wherever the flowers fall behind them. The icon above them sits in a circle that is pale in light mode and dark in dark mode, so that it stands out in either.
 
 ## Keeping ages current
 
@@ -60,7 +60,7 @@ Cards show things that change with time alone, such as how long ago a session wa
 
 ## Relies on
 
-- The colors of the empty message are chosen against the faded light pattern (`theme` § Backdrop, THEME-BACKDROP-004). Pinned by "is readable over every color of the light backdrop" in `src/__tests__/EmptyMessage.test.tsx`.
+- The colors of the empty message are chosen against the light and dark versions of the pattern (`theme` § Backdrop, THEME-BACKDROP-002 and THEME-BACKDROP-004). Pinned by "is readable over every color of the light backdrop" and "is readable over every color of the dark backdrop" in `src/__tests__/EmptyMessage.test.tsx`.
 - Order uses each session's state and last-updated time as `connection` supplies them, including absent values (`connection` § Keeping the session list, CONN-DATA-001 to CONN-DATA-004). Pinned by "moves a card as soon as its session changes" and "shows a session that arrives with nothing but its ID" in `src/__tests__/LiveSessions.test.tsx`.
 - The empty message depends on the connection status (`connection` § Connection lifecycle, CONN-STATUS-001 to CONN-STATUS-003). Pinned by "says there are no sessions only once botsignal has connected" in `src/__tests__/LiveSessions.test.tsx`.
 
