@@ -56,7 +56,7 @@ export default function SessionGrid({
         </p>
         <p className="text-stone-400 text-sm mt-1 dark:text-stone-500">
           {connected
-            ? "Sessions will appear here when Claude Code instances connect"
+            ? "Sessions will appear here when your coding agents start"
             : "Sessions will appear here once the dashboard is connected"}
         </p>
       </div>

@@ -65,7 +65,7 @@ describe("cg-k61p: SVG flower dark mode", () => {
 
   // @spec THEME-BACKDROP-001
   it("uses lighter flower colors in dark mode", () => {
-    localStorageMock.setItem("claude-garden-theme", "dark");
+    localStorageMock.setItem("bot-garden-theme", "dark");
     const { container } = render(<App />);
     const petals = (fill: string) =>
       container.querySelectorAll(`ellipse[fill="${fill}"]`).length;

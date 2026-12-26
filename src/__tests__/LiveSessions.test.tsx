@@ -40,8 +40,8 @@ const color = (cwd: string) => {
 
 function storeKey(theme: "light" | "dark") {
   const store: Record<string, string> = {
-    "claude-garden-token": "key",
-    "claude-garden-theme": theme,
+    "bot-garden-token": "key",
+    "bot-garden-theme": theme,
   };
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => store[k] ?? null,

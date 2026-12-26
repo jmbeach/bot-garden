@@ -1,8 +1,8 @@
-# Claude Garden
+# Bot Garden
 
-A local web dashboard for watching all of your running Claude Code sessions at once.
+A local web dashboard for watching all of your running coding agent sessions at once.
 
-Claude Garden connects to the [botsignal](https://github.com/jmbeach/botsignal) daemon and shows each session as a card that updates in real time, so you can see which ones need you.
+Bot Garden connects to the [botsignal](https://github.com/jmbeach/botsignal) daemon and shows each session as a card that updates in real time, so you can see which ones need you. It works with the agents that botsignal supports, which today means Claude Code.
 
 ## Features
 
@@ -29,8 +29,8 @@ You need Node.js 20.19+, 22.12+, or 24+, and [botsignal](https://github.com/jmbe
 2. In another terminal, start the dashboard:
 
    ```sh
-   git clone https://github.com/jmbeach/claude-garden.git
-   cd claude-garden
+   git clone https://github.com/jmbeach/bot-garden.git
+   cd bot-garden
    npm install
    npm run dev
    ```

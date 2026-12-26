@@ -77,7 +77,7 @@ describe("cg-xv6n: useTheme hook", () => {
     expect(result.current.theme).toBe("light");
   });
 
-  it('saves theme to localStorage key "claude-garden-theme"', () => {
+  it('saves theme to localStorage key "bot-garden-theme"', () => {
     const { result } = renderHook(() => useTheme());
 
     act(() => {
@@ -85,7 +85,7 @@ describe("cg-xv6n: useTheme hook", () => {
     });
 
     expect(localStorageMock.setItem).toHaveBeenCalledWith(
-      "claude-garden-theme",
+      "bot-garden-theme",
       "dark",
     );
   });

@@ -5,13 +5,13 @@ import {
   useEffect,
   useState,
 } from "react";
+import { readSaved, save } from "../utils/savedValue";
 
 export type Theme = "light" | "dark";
-const STORAGE_KEY = "claude-garden-theme";
 
 // index.html repeats this rule so that it can run before the first paint.
 function getInitialTheme(): Theme {
-  const stored = localStorage.getItem(STORAGE_KEY);
+  const stored = readSaved("theme");
   if (stored === "dark" || stored === "light") return stored;
   if (window.matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
   return "light";
@@ -40,7 +40,7 @@ export function useTheme() {
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = (e: { matches: boolean }) => {
-      if (!localStorage.getItem(STORAGE_KEY)) {
+      if (!readSaved("theme")) {
         setTheme(e.matches ? "dark" : "light");
       }
     };
@@ -51,7 +51,7 @@ export function useTheme() {
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === "light" ? "dark" : "light";
-      localStorage.setItem(STORAGE_KEY, next);
+      save("theme", next);
       return next;
     });
   }, []);

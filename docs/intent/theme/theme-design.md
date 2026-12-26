@@ -15,11 +15,13 @@ The user's own choice comes first. Until they make one, the dashboard follows th
 
 A toggle in the header switches between light and dark. Using it is a choice, which the browser remembers and which then holds whatever the operating system does. The toggle shows the theme it would switch to: a moon in light mode, a sun in dark mode.
 
+The choice is saved as `bot-garden-theme`. One saved under the project's earlier name is moved when the page loads, and counts as the user's choice like any other.
+
 ## One theme for the whole page
 
 There is one current theme. It is held in one place, and every part of the page reads it from there, so all of them change together. Nothing keeps its own copy, because a copy can miss a change and leave part of the page in the wrong theme.
 
-The right theme is in place before anything is drawn, so a reload in dark mode never flashes light.
+The right theme is in place before anything is drawn, so a reload in dark mode never flashes light. This includes a choice saved under the earlier name, so the step that runs before the first paint moves it too.
 
 ## Backdrop
 
@@ -42,4 +44,4 @@ The page has a floral pattern behind it and flowers around the API key form, eac
 
 ## References
 
-- [High-level design](../../high-level-design.md): plain React state.
+- [High-level design](../../high-level-design.md): plain React state, and saved values follow the project's name.

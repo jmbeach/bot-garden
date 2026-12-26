@@ -77,6 +77,12 @@ Session changes arrive over a WebSocket that botsignal keeps open. Polling its s
 
 The dashboard is static files running in the browser, talking directly to botsignal. A server in between could hold the API key more safely, but would be another process to run and secure for a tool used by one person on one machine. The key is therefore kept in the browser's local storage, which is acceptable because botsignal listens only on the local machine by default.
 
+### Saved values follow the project's name
+
+What the dashboard keeps in local storage is named after the project: `bot-garden-token` and `bot-garden-theme`. A browser may still hold values under `claude-garden-token` and `claude-garden-theme`, from when the project was called Claude Garden. `connection` and `theme`, which own these values, each move theirs to its current name when the page loads and remove the old entry. If both names hold a value, the current one wins.
+
+Asking the user to paste the key and choose the theme again would be simpler, but would cost them something for a change they did not ask for. Reading the old name without removing it would leave a copy that could bring back a key the user had disconnected.
+
 ### Plain React state
 
 Sessions live in one React hook and are passed down as props. There is a single source of data and a shallow component tree, so a state library would add a dependency without simplifying anything.

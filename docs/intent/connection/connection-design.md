@@ -15,6 +15,8 @@ The list is a copy of what botsignal reports. `connection` does not infer, corre
 
 botsignal requires an API key. A form asks for it when none is saved. Submitting the form saves the key in the browser and connects, and later visits connect with the saved key straight away.
 
+The key is saved as `bot-garden-token`. One saved under the project's earlier name is moved when the page loads, before the dashboard decides whether to show the form. Forgetting the key removes it under both names, so a copy written by a page still running an older version cannot come back on reload.
+
 **Disconnect** forgets the saved key, closes the connection, empties the session list, and returns to the form.
 
 ## Connection lifecycle
@@ -98,4 +100,4 @@ Every owner here is [botsignal](https://github.com/jmbeach/botsignal), whose dec
 
 ## References
 
-- [High-level design](../../high-level-design.md): the thin client tenet, updates are pushed, no server of its own, and agent-specific knowledge stays at the edges.
+- [High-level design](../../high-level-design.md): the thin client tenet, updates are pushed, no server of its own, and agent-specific knowledge stays at the edges, and saved values follow the project's name.
