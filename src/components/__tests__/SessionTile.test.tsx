@@ -492,6 +492,17 @@ describe("SessionTile preview display", () => {
     expect(preview.textContent).toBe("Agent: one\ntwo");
     expect(preview).toHaveClass("whitespace-pre-wrap", "overflow-y-auto");
   });
+
+  // The panel is dark in both themes, so one look serves both.
+  // @spec TRANSCRIPT-SHOW-004
+  it("has a thin scrollbar with a gray thumb and no track in both themes", () => {
+    const preview = renderPreview("user", "First\nSecond");
+    expect(preview).toHaveClass(
+      "[scrollbar-width:thin]",
+      "[scrollbar-color:var(--color-gray-500)_transparent]",
+    );
+    expect(preview.className).not.toMatch(/dark:\[scrollbar/);
+  });
 });
 
 describe("SessionTile folder", () => {

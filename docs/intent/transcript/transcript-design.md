@@ -29,6 +29,8 @@ The preview is set in monospace on a dark panel, like a terminal. It starts with
 
 Line breaks are kept. The panel shows a few lines and scrolls for the rest, so a long message can be read in place without stretching its card.
 
+The scrollbar is slim, with a gray thumb and no visible track, so it belongs to the dark panel instead of standing out from it. The panel is dark in both themes, so the scrollbar looks the same in both. The thumb has a contrast of at least 3:1 with the panel: quiet, but clear enough to show that there is more to read. Only its look is set. The browser still does the scrolling, and decides whether a scrollbar shows all the time or only during scrolling.
+
 ## Transcript format
 
 `transcript` reads the entries that Claude Code writes, as botsignal passes them through. Once botsignal offers one format for every agent, this component reads only that format, and recognizing text added by an agent's software becomes botsignal's work.
@@ -41,6 +43,7 @@ Line breaks are kept. The panel shows a few lines and scrolls for the rest, so a
 | Tool output | Never shown | Shown when it is newest | It is long or cryptic without its call |
 | Speaker labels | "You" and "Agent" | `$` and `>`; the agent's product name | `$` also marks a command, so it is ambiguous, and botsignal does not say which agent a session belongs to |
 | Long messages | A panel that scrolls | Cut off after two lines | The rest stays readable without leaving the dashboard |
+| Styling the scrollbar | The standard `scrollbar-width` and `scrollbar-color` | `::-webkit-scrollbar` rules; hiding the scrollbar; a scrollbar drawn by the dashboard | Current browsers support the standard properties. Hiding it would remove the sign that there is more to read, and drawing one would mean reproducing wheel, touch, and keyboard scrolling |
 
 ## Open Questions & Future Decisions
 

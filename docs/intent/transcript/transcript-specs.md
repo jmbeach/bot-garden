@@ -18,3 +18,4 @@ Design: [transcript-design.md](transcript-design.md)
 - [x] **TRANSCRIPT-SHOW-001**: The preview shall start with "You" for the user's words and "Agent" for the agent's words and tool calls.
 - [x] **TRANSCRIPT-SHOW-002**: The preview shall keep the line breaks of the text it shows.
 - [x] **TRANSCRIPT-SHOW-003**: If the text does not fit in the preview panel, then the panel shall scroll rather than cut the text off.
+- [x] **TRANSCRIPT-SHOW-004**: The preview panel's scrollbar shall be the browser's thin scrollbar, with a gray thumb that has a contrast of at least 3:1 with the panel and a transparent track, in both the light and dark themes.
