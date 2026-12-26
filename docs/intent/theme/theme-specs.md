@@ -27,3 +27,4 @@ Design: [theme-design.md](theme-design.md)
 - [x] **THEME-BACKDROP-001**: The flowers around the API key form shall use different colors in light and dark mode.
 - [x] **THEME-BACKDROP-002**: The page shall show its floral pattern in a light and a dark version.
 - [x] **THEME-BACKDROP-003**: The backdrop shall not cover text or take clicks.
+- [x] **THEME-BACKDROP-004**: While in light mode, the page shall show its floral pattern at 20% of its full strength over the page's background color.

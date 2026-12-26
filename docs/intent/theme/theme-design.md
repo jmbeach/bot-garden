@@ -27,6 +27,8 @@ The right theme is in place before anything is drawn, so a reload in dark mode n
 
 The page has a floral pattern behind it and flowers around the API key form, each with a version for light and dark. They are decoration: they never cover text or take clicks.
 
+Some text sits directly on the floral pattern, with no card behind it. The pattern is therefore faded in both themes, enough to stay recognizable as flowers without competing with that text. In light mode it shows at a fifth of its full strength over the page's cream background. Text placed on it still has to be dark enough to read over the darkest leaf, which each component sees to for its own text.
+
 ## Decisions & Alternatives
 
 | Decision | Chosen | Alternatives Considered | Rationale |
@@ -34,13 +36,13 @@ The page has a floral pattern behind it and flowers around the API key form, eac
 | Default theme | Follow the operating system | Always light | It matches the windows around the dashboard without any setup |
 | Where the theme is held | Once, shared by the page | Each component works it out and watches for changes | Separate copies can disagree |
 | First paint | Set the theme before the page is drawn | Set it once the app has started | Starting the app takes long enough for the wrong theme to be seen |
+| Keeping text on the light pattern readable | Fade the whole pattern | A panel behind each piece of text; a second, paler image | A panel leaves the rest of the page busy and must be repeated wherever text appears. A second image would have to be kept in step with the first |
 
 ## Open Questions & Future Decisions
 
 ### Deferred
 
 1. A way back to following the operating system after choosing a theme.
-2. A calmer backdrop in light mode.
 
 ## References
 

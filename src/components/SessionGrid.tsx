@@ -12,7 +12,7 @@ interface SessionGridProps {
   token?: string;
 }
 
-// @spec GRID-LAYOUT-002, GRID-EMPTY-002, GRID-REFRESH-001
+// @spec GRID-LAYOUT-002, GRID-EMPTY-002, GRID-EMPTY-003, GRID-REFRESH-001
 export default function SessionGrid({
   sessions,
   connected,
@@ -54,7 +54,7 @@ export default function SessionGrid({
         <p className="text-stone-600 text-lg font-medium dark:text-stone-300">
           {connected ? "No active sessions" : "Waiting for botsignal"}
         </p>
-        <p className="text-stone-400 text-sm mt-1 dark:text-stone-500">
+        <p className="text-stone-600 text-sm mt-1 dark:text-stone-500">
           {connected
             ? "Sessions will appear here when your coding agents start"
             : "Sessions will appear here once the dashboard is connected"}

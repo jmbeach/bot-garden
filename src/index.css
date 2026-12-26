@@ -20,12 +20,18 @@
   z-index: -1;
 }
 
+/* @spec THEME-BACKDROP-002, THEME-BACKDROP-004 */
 body {
   margin: 0;
   min-height: 100vh;
   background-color: #fdf6e3;
-  background-image: url("/floral-pattern.svg");
-  background-size: 400px 400px;
+  /* The page color laid over the pattern, so that a fifth of it shows through. */
+  background-image:
+    linear-gradient(rgb(253 246 227 / 80%), rgb(253 246 227 / 80%)),
+    url("/floral-pattern.svg");
+  background-size:
+    auto,
+    400px 400px;
   color: #1a3a30;
   font-family:
     "Inter",
