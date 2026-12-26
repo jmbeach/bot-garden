@@ -25,11 +25,24 @@ When nothing remains, there is no preview.
 
 ## How the preview looks
 
-The preview is set in monospace on a dark panel, like a terminal. It starts with who spoke, "You" or "Agent", in a color of its own. The words are neutral because the dashboard serves any coding agent.
+The preview is set in monospace on a dark panel, like a terminal. It starts with who spoke, "You" or "Agent", in a gray that is easy to read but quieter than the words it introduces. The labels are neutral because the dashboard serves any coding agent.
 
-Line breaks are kept. The panel shows a few lines and scrolls for the rest, so a long message can be read in place without stretching its card.
+Line breaks are kept. The panel shows a few lines and scrolls for the rest, so a long message can be read in place without stretching its card. Text too long for a line wraps, even where it has no spaces, so it cannot widen the card.
 
 The scrollbar is slim, with a gray thumb and no visible track, so it belongs to the dark panel instead of standing out from it. The panel is dark in both themes, so the scrollbar looks the same in both. The thumb has a contrast of at least 3:1 with the panel: quiet, but clear enough to show that there is more to read. Only its look is set. The browser still does the scrolling, and decides whether a scrollbar shows all the time or only during scrolling.
+
+### Code
+
+Agents mark code in their messages with backticks, and users often do too. Two patterns are formatted, in messages in words and in the user's last prompt:
+
+- **Inline code**: text between two single backticks on the same line. It gets a background of its own and slight padding.
+- **A fenced block**: the lines between a line that starts with three backticks, which may also name a language, and the next line that holds only three backticks. Both of those lines may be indented. It becomes a block with a background of its own.
+
+The backticks and the language name are not shown, since the background takes their place. The preview is already monospace, so the background alone sets code apart. Code keeps its line breaks and spaces, and the color of the speaker's words.
+
+Everything else is shown as it was written. That includes a backtick or fence without a partner, other markdown, and HTML, which is never treated as markup. Nested and escaped backticks get no special treatment.
+
+A tool call is shown exactly as it is, because backticks mean something else in shell commands.
 
 ## Transcript format
 
@@ -42,6 +55,8 @@ The scrollbar is slim, with a gray thumb and no visible track, so it belongs to 
 | What to prefer | Words over newer tool activity | Always the newest entry | While an agent works, nearly every new entry is tool activity, so the newest entry seldom says what the session is about |
 | Tool output | Never shown | Shown when it is newest | It is long or cryptic without its call |
 | Speaker labels | "You" and "Agent" | `$` and `>`; the agent's product name | `$` also marks a command, so it is ambiguous, and botsignal does not say which agent a session belongs to |
+| Formatting | Only inline code and fenced blocks | A markdown library; headings, lists, and links too | Code is what is hardest to tell from words in a monospace preview. Two patterns do not justify a dependency, and a few lines of preview have no room for document structure |
+| Where inline code ends | On the line where it starts | Across lines, as markdown allows | A stray backtick cannot pair with one far away and turn the words between them into code |
 | Long messages | A panel that scrolls | Cut off after two lines | The rest stays readable without leaving the dashboard |
 | Styling the scrollbar | The standard `scrollbar-width` and `scrollbar-color` | `::-webkit-scrollbar` rules; hiding the scrollbar; a scrollbar drawn by the dashboard | Current browsers support the standard properties. Hiding it would remove the sign that there is more to read, and drawing one would mean reproducing wheel, touch, and keyboard scrolling |
 
@@ -49,8 +64,7 @@ The scrollbar is slim, with a gray thumb and no visible track, so it belongs to 
 
 ### Deferred
 
-1. Formatting markdown in the preview.
-2. Showing the pending tool call first while a session waits for a permission, since that is what the user must decide on.
+1. Showing the pending tool call first while a session waits for a permission, since that is what the user must decide on.
 
 ## Relies on
 
