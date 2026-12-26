@@ -5,6 +5,7 @@ import { ThemeProvider, useTheme } from "./hooks/useTheme";
 import ConnectionStatus from "./components/ConnectionStatus";
 import SessionGrid from "./components/SessionGrid";
 import { navigateToSession } from "./api/navigate";
+import { forgetSaved } from "./utils/savedValue";
 import "./App.css";
 
 function App() {
@@ -12,7 +13,7 @@ function App() {
   const [keyRejected, setKeyRejected] = useState(false);
   // @spec CONN-KEY-004, CONN-KEY-005
   const forgetKey = (rejected: boolean) => {
-    localStorage.removeItem("claude-garden-token");
+    forgetSaved("token");
     setToken("");
     setKeyRejected(rejected);
   };
@@ -275,10 +276,10 @@ function App() {
             <div className="relative bg-white/85 backdrop-blur-md rounded-2xl p-10 shadow-lg border border-stone-200/60 dark:bg-gray-800/85 dark:border-gray-700">
               <div className="text-center mb-8">
                 <h1 className="text-3xl font-bold text-emerald-900 mb-2 dark:text-emerald-300">
-                  Claude Garden
+                  Bot Garden
                 </h1>
                 <p className="text-stone-500 text-sm dark:text-stone-400">
-                  Monitor your Claude Code sessions in real time
+                  Monitor your coding agent sessions in real time
                 </p>
               </div>
               <TokenInput onConnect={setToken} rejected={keyRejected} />
@@ -295,7 +296,7 @@ function App() {
         <header className="border-b border-stone-300/60 bg-white/70 backdrop-blur-md sticky top-0 z-10 dark:bg-gray-900/70 dark:border-gray-700">
           <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
             <h1 className="text-xl font-semibold text-emerald-900 dark:text-emerald-300">
-              Claude Garden
+              Bot Garden
             </h1>
             <div className="flex items-center gap-4">
               <ConnectionStatus status={status} />

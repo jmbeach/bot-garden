@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-
-const STORAGE_KEY = "claude-garden-token";
+import { forgetSaved, readSaved, save } from "../utils/savedValue";
 
 interface TokenInputProps {
   onConnect: (token: string) => void;
@@ -11,9 +10,7 @@ interface TokenInputProps {
 // @spec CONN-KEY-001, CONN-KEY-002, CONN-KEY-003, CONN-KEY-005
 export function TokenInput({ onConnect, rejected }: TokenInputProps) {
   const [token, setToken] = useState("");
-  const [storedToken, setStoredToken] = useState(() =>
-    localStorage.getItem(STORAGE_KEY),
-  );
+  const [storedToken, setStoredToken] = useState(() => readSaved("token"));
 
   useEffect(() => {
     if (storedToken) onConnect(storedToken);
@@ -21,12 +18,12 @@ export function TokenInput({ onConnect, rejected }: TokenInputProps) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    localStorage.setItem(STORAGE_KEY, token);
+    save("token", token);
     setStoredToken(token);
   };
 
   const handleClear = () => {
-    localStorage.removeItem(STORAGE_KEY);
+    forgetSaved("token");
     setStoredToken(null);
     setToken("");
   };

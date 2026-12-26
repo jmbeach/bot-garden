@@ -54,7 +54,7 @@ describe('cg-h7xt: TokenInput component', () => {
     await user.click(screen.getByRole('button', { name: /connect/i }));
 
     expect(localStorageMock.setItem).toHaveBeenCalledWith(
-      'claude-garden-token',
+      'bot-garden-token',
       'my-secret-token',
     );
     expect(onConnect).toHaveBeenCalledWith('my-secret-token');
@@ -80,6 +80,6 @@ describe('cg-h7xt: TokenInput component', () => {
     const clearButton = screen.getByRole('button', { name: /clear|disconnect/i });
     await user.click(clearButton);
 
-    expect(localStorageMock.removeItem).toHaveBeenCalledWith('claude-garden-token');
+    expect(localStorageMock.removeItem).toHaveBeenCalledWith('bot-garden-token');
   });
 });

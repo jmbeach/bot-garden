@@ -52,7 +52,7 @@ describe("cg-6wfs: Theme toggle button", () => {
   it("renders a theme toggle button in the header", () => {
     // Simulate a stored token so the header (with toggle) is shown
     localStorageMock.getItem.mockImplementation((key: string) =>
-      key === "claude-garden-token" ? "test-token" : null,
+      key === "bot-garden-token" ? "test-token" : null,
     );
 
     render(<App />);
@@ -64,7 +64,7 @@ describe("cg-6wfs: Theme toggle button", () => {
   it("clicking the toggle switches between light and dark mode", async () => {
     const user = userEvent.setup();
     localStorageMock.getItem.mockImplementation((key: string) =>
-      key === "claude-garden-token" ? "test-token" : null,
+      key === "bot-garden-token" ? "test-token" : null,
     );
 
     render(<App />);
@@ -87,8 +87,8 @@ describe("cg-6wfs: Theme toggle button", () => {
 
   it("shows moon icon in light mode and sun icon in dark mode", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "claude-garden-token") return "test-token";
-      if (key === "claude-garden-theme") return "light";
+      if (key === "bot-garden-token") return "test-token";
+      if (key === "bot-garden-theme") return "light";
       return null;
     });
 
@@ -101,8 +101,8 @@ describe("cg-6wfs: Theme toggle button", () => {
 
   it("shows sun icon when in dark mode", () => {
     localStorageMock.getItem.mockImplementation((key: string) => {
-      if (key === "claude-garden-token") return "test-token";
-      if (key === "claude-garden-theme") return "dark";
+      if (key === "bot-garden-token") return "test-token";
+      if (key === "bot-garden-theme") return "dark";
       return null;
     });
 

@@ -9,6 +9,9 @@ Design: [connection-design.md](connection-design.md)
 - [x] **CONN-KEY-003**: When the page loads with a saved API key, the dashboard shall connect to botsignal without asking for the key.
 - [x] **CONN-KEY-004**: When the user clicks Disconnect, the dashboard shall forget the saved API key and show the API key form.
 - [x] **CONN-KEY-005**: If botsignal answers `401` when asked whether it accepts the API key, then the dashboard shall forget the key and show the API key form with a message that the key was rejected.
+- [x] **CONN-KEY-006**: When the page loads with an API key saved only as `claude-garden-token`, the dashboard shall move it to `bot-garden-token` and connect with it.
+- [x] **CONN-KEY-007**: When the page loads with API keys saved as both `bot-garden-token` and `claude-garden-token`, the dashboard shall connect with the first and remove the second.
+- [x] **CONN-KEY-008**: When the dashboard forgets the API key, it shall remove both `bot-garden-token` and `claude-garden-token` from the browser.
 
 ## Socket
 

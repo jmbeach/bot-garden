@@ -8,6 +8,8 @@ Design: [theme-design.md](theme-design.md)
 - [x] **THEME-PICK-002**: Where the user has not chosen a theme, the dashboard shall use the operating system's.
 - [x] **THEME-PICK-003**: While the user has not chosen a theme, when the operating system's theme changes, the dashboard shall change to match.
 - [x] **THEME-PICK-004**: While the user has chosen a theme, when the operating system's theme changes, the dashboard shall keep the user's choice.
+- [x] **THEME-PICK-005**: When the page loads with a theme saved only as `claude-garden-theme`, the dashboard shall move it to `bot-garden-theme` and use it as the user's choice.
+- [x] **THEME-PICK-006**: When the page loads with themes saved as both `bot-garden-theme` and `claude-garden-theme`, the dashboard shall use the first and remove the second.
 
 ## Toggle
 
