@@ -41,6 +41,7 @@ export const lowestContrast = (color: Color, backgrounds: Color[]) =>
 /** A color of Tailwind's palette, which gives them in OKLCH. */
 function tailwindColor(name: string): Color {
   if (name === "white") return [1, 1, 1];
+  if (name === "black") return [0, 0, 0];
   const [, l, c, h] = palette
     .match(
       new RegExp(`--color-${name}: oklch\\(([\\d.]+)% ([\\d.]+) ([\\d.]+)`),
@@ -71,7 +72,7 @@ function classColor(element: Element, kind: "text" | "bg", variants: string[]) {
       if (!name.startsWith(`${variant}${kind}-`)) continue;
       const found = name
         .slice(variant.length + kind.length + 1)
-        .match(/^(white|[a-z]+-\d+)(?:\/(\d+))?$/);
+        .match(/^(white|black|[a-z]+-\d+)(?:\/(\d+))?$/);
       if (found) {
         const opacity = Number(found[2] ?? 100) / 100;
         return { color: tailwindColor(found[1]), opacity };

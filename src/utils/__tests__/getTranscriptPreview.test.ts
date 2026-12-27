@@ -58,7 +58,11 @@ describe("getTranscriptPreview", () => {
 
     const result = getTranscriptPreview(lastLines);
 
-    expect(result).toEqual({ role: "assistant", text: "$ cargo test" });
+    expect(result).toEqual({
+      role: "assistant",
+      text: "$ cargo test",
+      isToolCall: true,
+    });
   });
 
   it("returns null for undefined or empty last_lines", () => {
@@ -248,7 +252,7 @@ describe("getTranscriptPreview", () => {
         calls("Bash", { command: "npm test" }),
         output("129 passed"),
       ]),
-    ).toEqual({ role: "assistant", text: "$ npm test" });
+    ).toEqual({ role: "assistant", text: "$ npm test", isToolCall: true });
   });
 
   // @spec TRANSCRIPT-PICK-003
@@ -259,7 +263,7 @@ describe("getTranscriptPreview", () => {
         calls("TaskUpdate", { taskId: "4" }),
         output("Updated task #4 status"),
       ]),
-    ).toEqual({ role: "assistant", text: "TaskUpdate" });
+    ).toEqual({ role: "assistant", text: "TaskUpdate", isToolCall: true });
   });
 
   // @spec TRANSCRIPT-PICK-005, TRANSCRIPT-PICK-008
@@ -274,7 +278,7 @@ describe("getTranscriptPreview", () => {
         calls("Read"),
         { type: "last-prompt", lastPrompt: "Fix it" },
       ]),
-    ).toEqual({ role: "assistant", text: "Read" });
+    ).toEqual({ role: "assistant", text: "Read", isToolCall: true });
   });
 
   // @spec TRANSCRIPT-PICK-006

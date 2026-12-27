@@ -1,6 +1,8 @@
 interface TranscriptPreview {
   role: "user" | "assistant";
   text: string;
+  /** The text is a command or a tool's name, not words. */
+  isToolCall?: boolean;
 }
 
 type Fields = Record<string, unknown>;
@@ -64,7 +66,7 @@ export function getTranscriptPreview(
     toolCall ??= blocks.map(describeToolCall).filter(Boolean).at(-1);
   }
 
-  if (toolCall) return { role: "assistant", text: toolCall };
+  if (toolCall) return { role: "assistant", text: toolCall, isToolCall: true };
   if (lastPrompt) return { role: "user", text: lastPrompt };
   return null;
 }
