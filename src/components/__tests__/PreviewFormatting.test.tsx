@@ -154,9 +154,9 @@ describe("preview text that is not formatted", () => {
   });
 
   // @spec TRANSCRIPT-SHOW-010
-  it("is other markdown or HTML", () => {
+  it("is HTML, or marks a heading, list, table, or quote", () => {
     const message =
-      "# Title\n- **bold** [link](https://example.com)\n<b>x</b><img src=x>";
+      "# Title\n- one\n1. two\n| a | b |\n|---|---|\n> quote\n<b>x</b><img src=x>";
     const { words } = renderWords(message);
     expect(words.textContent).toBe(message);
     expect(words.children).toHaveLength(0);
