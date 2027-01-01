@@ -95,6 +95,7 @@ A message can be long, and it can hold long runs of markers that never pair up. 
 
 - Each session carries its latest transcript entries as botsignal last sent them (`connection` § Keeping the session list, CONN-LIST-001 to CONN-LIST-004). Pinned by "updates the preview when botsignal sends new transcript entries" in `src/__tests__/LiveSessions.test.tsx`.
 - How far back those entries reach is botsignal's choice ([botsignal](https://github.com/jmbeach/botsignal) `transcripts` § The transcript readers, TRANS-001). Unpinned.
+- Tests of the whole page receive sessions through the fake event stream (`connection` § Fake event stream for tests). Pinned by "updates the preview when botsignal sends new transcript entries" in `src/__tests__/LiveSessions.test.tsx`.
 
 ## References
 

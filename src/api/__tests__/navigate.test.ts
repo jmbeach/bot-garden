@@ -14,6 +14,7 @@ describe("navigateToSession", () => {
   });
 
   // cg-q9dp: navigateToSession sends correct POST request
+  // @spec CONN-REQ-001
   it("sends POST /navigate with session_id body and Bearer token header", async () => {
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       new Response(JSON.stringify({ ok: true }), { status: 200 }),
@@ -35,6 +36,7 @@ describe("navigateToSession", () => {
   });
 
   // cg-ehmt: navigateToSession handles error responses
+  // @spec CONN-REQ-002
   it("returns an error result for a 404 response", async () => {
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       new Response(JSON.stringify({ error: "not found" }), { status: 404 }),
@@ -45,6 +47,7 @@ describe("navigateToSession", () => {
     expect(result.ok).toBe(false);
   });
 
+  // @spec CONN-REQ-002
   it("returns an error result for a 422 response", async () => {
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       new Response(JSON.stringify({ error: "no tmux pane" }), { status: 422 }),

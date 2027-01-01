@@ -1,762 +1,593 @@
-import { renderHook, act } from "@testing-library/react";
-import { useBotsignal } from "../useBotsignal";
+import { act, renderHook } from "@testing-library/react";
+import { fakeEvents, settle } from "../../test/fakeEvents";
 import type { Session } from "../../types";
+import { useBotsignal } from "../useBotsignal";
 
-// --- Mock WebSocket ---
+let streams: ReturnType<typeof fakeEvents>["streams"];
+const last = () => streams.at(-1)!;
 
-class MockWebSocket {
-  static instances: MockWebSocket[] = [];
-
-  url: string;
-  onopen: ((ev: Event) => void) | null = null;
-  onclose: ((ev: CloseEvent) => void) | null = null;
-  onmessage: ((ev: MessageEvent) => void) | null = null;
-  onerror: ((ev: Event) => void) | null = null;
-  readyState = 0; // CONNECTING
-  close = vi.fn(() => {
-    this.readyState = 3; // CLOSED
-  });
-
-  constructor(url: string) {
-    this.url = url;
-    this.readyState = 0;
-    MockWebSocket.instances.push(this);
-  }
-
-  simulateOpen() {
-    this.readyState = 1; // OPEN
-    this.onopen?.(new Event("open"));
-  }
-
-  simulateMessage(data: unknown) {
-    this.onmessage?.(
-      new MessageEvent("message", { data: JSON.stringify(data) }),
-    );
-  }
-
-  simulateClose(code = 1006, reason = "") {
-    this.readyState = 3;
-    this.onclose?.({ code, reason, wasClean: code === 1000 } as CloseEvent);
-  }
-
-  simulateError() {
-    this.onerror?.(new Event("error"));
-  }
-}
-
-function lastWs(): MockWebSocket {
-  return MockWebSocket.instances[MockWebSocket.instances.length - 1];
-}
-
-const fetchMock = vi.fn<typeof fetch>();
-
-// Replace global WebSocket and fetch. By default the status endpoint never answers.
 beforeEach(() => {
-  MockWebSocket.instances = [];
-  vi.stubGlobal("WebSocket", MockWebSocket);
-  fetchMock.mockReset().mockReturnValue(new Promise(() => {}));
-  vi.stubGlobal("fetch", fetchMock);
+  const botsignal = fakeEvents();
+  streams = botsignal.streams;
+  vi.stubGlobal("fetch", botsignal.fetch);
   vi.useFakeTimers();
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-// --- Helpers ---
+const wait = (ms: number) =>
+  act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 // Omits last_updated by default, as the server may.
-const makeSession = (overrides: Partial<Session> = {}): Session =>
-  ({
-    session_id: "sess-1",
-    transcript_path: "/tmp/transcript.json",
-    cwd: "/home/user/project",
-    permission_mode: "default",
-    tmux_pane: null,
-    terminal_app: "iTerm2",
-    current_state: "active",
-    ...overrides,
-  }) as Session;
+const makeSession = (session_id: string, overrides: object = {}) => ({
+  session_id,
+  transcript_path: "/tmp/transcript.json",
+  cwd: "/home/user/project",
+  permission_mode: "default",
+  tmux_pane: null,
+  terminal_app: "iTerm2",
+  current_state: "active",
+  ...overrides,
+});
 
-// =============================================================================
-// cg-mmm2: useBotsignal connects via WebSocket
-// =============================================================================
-describe("cg-mmm2: useBotsignal WebSocket connection lifecycle", () => {
-  it("connects to the correct WebSocket URL with the provided token", () => {
-    renderHook(() => useBotsignal({ token: "my-token" }));
+const start = () => {
+  const onKeyRejected = vi.fn();
+  const hook = renderHook(
+    ({ token }) => useBotsignal({ token, onKeyRejected }),
+    { initialProps: { token: "tok" } },
+  );
+  return { ...hook, onKeyRejected };
+};
 
-    expect(MockWebSocket.instances).toHaveLength(1);
-    expect(lastWs().url).toBe("ws://127.0.0.1:3456/ws?token=my-token");
+/** Connects and receives a snapshot of these sessions. */
+const connect = async (...claudes: object[]) => {
+  const hook = start();
+  await settle(() => {
+    last().answer();
+    last().send("snapshot", { claudes });
+  });
+  return hook;
+};
+
+type Hook = ReturnType<typeof start>;
+const ids = ({ result }: Hook) =>
+  result.current.sessions.map((s: Session) => s.session_id);
+
+const SILENCE = 45_000;
+
+describe("useBotsignal connecting", () => {
+  // @spec CONN-STREAM-001, CONN-STREAM-012
+  it("requests the event stream with the key in a header only", () => {
+    start();
+
+    expect(streams).toHaveLength(1);
+    expect(last().url).toBe("http://127.0.0.1:3456/events");
+    expect(last().headers.get("Authorization")).toBe("Bearer tok");
   });
 
-  it('reports "connected" status after WebSocket opens', () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-    });
-
-    expect(result.current.status).toBe("connected");
-  });
-
-  // @spec CONN-STATUS-001
-  it('reports "connecting" status before connection opens', () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-
-    expect(result.current.status).toBe("connecting");
-  });
-
-  it("closes the WebSocket on unmount", () => {
-    const { unmount } = renderHook(() => useBotsignal({ token: "tok" }));
-    const ws = lastWs();
-
-    unmount();
-
-    expect(ws.close).toHaveBeenCalled();
-  });
-
-  it("does not connect when no token is provided", () => {
+  // @spec CONN-STREAM-002
+  it("requests nothing without a key", () => {
     renderHook(() => useBotsignal({ token: "" }));
 
-    expect(MockWebSocket.instances).toHaveLength(0);
-  });
-});
-
-// =============================================================================
-// cg-tfkt: useBotsignal processes WebSocket events
-// =============================================================================
-describe("cg-tfkt: useBotsignal event processing", () => {
-  it("snapshot event replaces the entire session state", () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: {
-          claudes: [
-            makeSession({ session_id: "a" }),
-            makeSession({ session_id: "b" }),
-          ],
-        },
-      });
-    });
-
-    expect(result.current.sessions).toHaveLength(2);
-    expect(result.current.sessions.map((s: Session) => s.session_id)).toEqual([
-      "a",
-      "b",
-    ]);
+    expect(streams).toHaveLength(0);
   });
 
-  it("snapshot replaces previous sessions entirely", () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
+  // @spec CONN-STATUS-001, CONN-STATUS-002
+  it("is connecting until botsignal accepts the stream, then connected", async () => {
+    const { result } = start();
+    expect(result.current.status).toBe("connecting");
 
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: { claudes: [makeSession({ session_id: "old" })] },
-      });
-    });
-
-    act(() => {
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: { claudes: [makeSession({ session_id: "new" })] },
-      });
-    });
-
-    expect(result.current.sessions).toHaveLength(1);
-    expect(result.current.sessions[0].session_id).toBe("new");
-  });
-
-  it("session_added event adds a new session", () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: { claudes: [makeSession({ session_id: "existing" })] },
-      });
-    });
-
-    act(() => {
-      lastWs().simulateMessage({
-        event: "session_added",
-        data: { session: makeSession({ session_id: "new-sess" }) },
-      });
-    });
-
-    expect(result.current.sessions).toHaveLength(2);
-    expect(
-      result.current.sessions.find((s: Session) => s.session_id === "new-sess"),
-    ).toBeTruthy();
-  });
-
-  it("session_removed event removes a session by id", () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: {
-          claudes: [
-            makeSession({ session_id: "keep" }),
-            makeSession({ session_id: "remove-me" }),
-          ],
-        },
-      });
-    });
-
-    act(() => {
-      lastWs().simulateMessage({
-        event: "session_removed",
-        data: { session_id: "remove-me" },
-      });
-    });
-
-    expect(result.current.sessions).toHaveLength(1);
-    expect(result.current.sessions[0].session_id).toBe("keep");
-  });
-
-  it("state_changed event updates the current_state of a session", () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: {
-          claudes: [
-            makeSession({ session_id: "target", current_state: "active" }),
-          ],
-        },
-      });
-    });
-
-    act(() => {
-      lastWs().simulateMessage({
-        event: "state_changed",
-        data: { session_id: "target", state: "idle" },
-      });
-    });
-
-    expect(result.current.sessions[0].current_state).toBe("idle");
-  });
-});
-
-// =============================================================================
-// cg-r5qb: useBotsignal auto-reconnect
-// =============================================================================
-describe("cg-r5qb: useBotsignal auto-reconnect", () => {
-  it("reconnects when the WebSocket closes unexpectedly", () => {
-    renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-    });
-
-    const initialCount = MockWebSocket.instances.length;
-
-    act(() => {
-      lastWs().simulateClose(1006, "abnormal");
-    });
-
-    // Advance past the first reconnect delay
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-
-    expect(MockWebSocket.instances.length).toBeGreaterThan(initialCount);
-  });
-
-  // @spec CONN-SOCK-003
-  it("reconnects on a clean close (code 1000)", () => {
-    renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-    });
-
-    const initialCount = MockWebSocket.instances.length;
-
-    act(() => {
-      lastWs().simulateClose(1000, "normal");
-    });
-
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-
-    expect(MockWebSocket.instances.length).toBe(initialCount + 1);
-  });
-
-  it("uses exponential backoff for reconnect attempts", () => {
-    renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-    });
-
-    // First unexpected close
-    act(() => {
-      lastWs().simulateClose(1006);
-    });
-
-    const countAfterClose = MockWebSocket.instances.length;
-
-    // Advance 1s — first backoff should trigger (base delay ~1s)
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    const countAfterFirst = MockWebSocket.instances.length;
-    expect(countAfterFirst).toBe(countAfterClose + 1);
-
-    // Simulate that reconnect also fails
-    act(() => {
-      lastWs().simulateClose(1006);
-    });
-
-    // Advance 1s — second backoff should be longer, so no new connection yet
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    expect(MockWebSocket.instances.length).toBe(countAfterFirst + 0);
-
-    // Advance another 1s (total 2s for second attempt)
-    act(() => {
-      vi.advanceTimersByTime(1000);
-    });
-    expect(MockWebSocket.instances.length).toBe(countAfterFirst + 1);
-  });
-
-  it('sets status to "reconnecting" while reconnecting', () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-    });
+    await settle(() => last().answer());
 
     expect(result.current.status).toBe("connected");
-
-    act(() => {
-      lastWs().simulateClose(1006);
-    });
-
-    expect(result.current.status).toBe("reconnecting");
   });
 });
 
-// =============================================================================
-// cg-gt22: useBotsignal updates last_updated on state_changed
-// =============================================================================
-describe("cg-gt22: useBotsignal updates last_updated on state_changed", () => {
-  it("updates last_updated to a newer timestamp when state_changed event is received", () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
+describe("useBotsignal keeping the list", () => {
+  // @spec CONN-LIST-001
+  it("replaces the whole list with each snapshot, also partway through", async () => {
+    const hook = await connect(makeSession("a"), makeSession("b"));
+    expect(ids(hook)).toEqual(["a", "b"]);
 
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: {
-          claudes: [
-            makeSession({
-              session_id: "target",
-              current_state: "active",
-              last_updated: new Date().toISOString() as unknown as number,
-            }),
-          ],
-        },
-      });
-    });
-
-    const initialLastUpdated = result.current.sessions[0]
-      .last_updated as number;
-
-    act(() => {
-      vi.advanceTimersByTime(100);
-      lastWs().simulateMessage({
-        event: "state_changed",
-        data: { session_id: "target", state: "idle" },
-      });
-    });
-
-    expect(result.current.sessions[0].last_updated).toBeGreaterThan(
-      initialLastUpdated,
+    await settle(() =>
+      last().send("session_added", { session: makeSession("c") }),
     );
-  });
-});
-
-// =============================================================================
-// cg-2ufz: Snapshot event preserves server last_updated
-// =============================================================================
-describe("cg-2ufz: Snapshot event preserves server last_updated", () => {
-  it("parses ISO string last_updated from server instead of overwriting with Date.now()", () => {
-    // Fix current time so Date.now() is known and distinct from the server timestamp
-    vi.setSystemTime(new Date("2026-03-22T00:00:00Z"));
-
-    const serverIsoTimestamp = "2026-03-21T19:42:39.501137746+00:00";
-    const expectedLastUpdated = new Date(serverIsoTimestamp).getTime();
-
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: {
-          claudes: [
-            makeSession({
-              session_id: "server-sess",
-              last_updated: serverIsoTimestamp as unknown as number,
-            }),
-          ],
-        },
-      });
-    });
-
-    // The hook must parse the ISO string, NOT overwrite with Date.now()
-    expect(result.current.sessions[0].last_updated).toBe(expectedLastUpdated);
-
-    // Sanity check: the parsed value should NOT equal the mocked current time
-    expect(result.current.sessions[0].last_updated).not.toBe(
-      new Date("2026-03-22T00:00:00Z").getTime(),
+    await settle(() =>
+      last().send("snapshot", { claudes: [makeSession("d")] }),
     );
-  });
-});
 
-describe("useBotsignal full-session events", () => {
-  const SERVER_TIME = "2026-03-21T19:42:39.501Z";
-
-  function connectWith(claudes: Session[]) {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({ event: "snapshot", data: { claudes } });
-    });
-    const send = (event: string, session: Partial<Session>) =>
-      act(() => {
-        lastWs().simulateMessage({
-          event,
-          data: { session: makeSession(session) },
-        });
-      });
-    return { result, send };
-  }
-
-  // @spec CONN-LIST-003
-  it("replaces a session that is added again", () => {
-    const { result, send } = connectWith([makeSession({ cwd: "/old" })]);
-
-    send("session_added", { cwd: "/new" });
-
-    expect(result.current.sessions).toHaveLength(1);
-    expect(result.current.sessions[0].cwd).toBe("/new");
+    expect(ids(hook)).toEqual(["d"]);
+    expect(streams).toHaveLength(1);
   });
 
-  // @spec CONN-LIST-004
-  it("replaces the whole session on session_updated", () => {
-    const { result, send } = connectWith([
-      makeSession({ session_id: "other" }),
-      makeSession(),
-    ]);
-    const last_lines = [{ type: "assistant", message: { content: "Done" } }];
-
-    send("session_updated", {
-      current_state: "idle",
-      permission_mode: "plan",
-      last_lines,
-    });
-
-    expect(result.current.sessions).toHaveLength(2);
-    expect(
-      result.current.sessions.find((s) => s.session_id === "sess-1"),
-    ).toMatchObject({
-      current_state: "idle",
-      permission_mode: "plan",
-      last_lines,
-    });
-  });
-
-  // @spec CONN-LIST-005
-  it("adds an unknown session on session_updated", () => {
-    const { result, send } = connectWith([]);
-
-    send("session_updated", { session_id: "late" });
-
-    expect(result.current.sessions.map((s) => s.session_id)).toEqual(["late"]);
-  });
-
-  // @spec CONN-DATA-002
+  // @spec CONN-LIST-002, CONN-LIST-005
   it.each(["session_added", "session_updated"])(
-    "uses botsignal's time on %s",
-    (event) => {
-      const { result, send } = connectWith([]);
+    "adds an unknown session on %s",
+    async (event) => {
+      const hook = await connect(makeSession("a"));
 
-      send(event, { last_updated: SERVER_TIME as unknown as number });
+      await settle(() => last().send(event, { session: makeSession("b") }));
 
-      expect(result.current.sessions[0].last_updated).toBe(
-        Date.parse(SERVER_TIME),
-      );
+      expect(ids(hook)).toEqual(["a", "b"]);
     },
   );
+
+  // @spec CONN-LIST-003, CONN-LIST-004
+  it.each(["session_added", "session_updated"])(
+    "replaces the whole of a known session on %s",
+    async (event) => {
+      const hook = await connect(
+        makeSession("other"),
+        makeSession("a", { cwd: "/old", branch: "gone" }),
+      );
+      const session = makeSession("a", {
+        cwd: "/new",
+        current_state: "idle",
+        last_lines: [{ type: "assistant", message: { content: "Done" } }],
+      });
+
+      await settle(() => last().send(event, { session }));
+
+      expect(hook.result.current.sessions).toHaveLength(2);
+      expect(
+        hook.result.current.sessions.find((s) => s.session_id === "a"),
+      ).toEqual({ ...session, last_updated: undefined });
+    },
+  );
+
+  // @spec CONN-LIST-008
+  it("removes a session", async () => {
+    const hook = await connect(makeSession("a"), makeSession("b"));
+
+    await settle(() => last().send("session_removed", { session_id: "a" }));
+
+    expect(ids(hook)).toEqual(["b"]);
+  });
+
+  // @spec CONN-DATA-001, CONN-DATA-002
+  it("uses botsignal's times, not the browser's", async () => {
+    const time = "2026-03-21T19:42:39.501137746+00:00";
+    const hook = await connect(makeSession("a", { last_updated: time }));
+    for (const [event, id] of [
+      ["session_added", "b"],
+      ["session_updated", "c"],
+    ])
+      await settle(() =>
+        last().send(event, {
+          session: makeSession(id, { last_updated: time }),
+        }),
+      );
+
+    expect(hook.result.current.sessions.map((s) => s.last_updated)).toEqual(
+      Array(3).fill(Date.parse(time)),
+    );
+  });
 
   // @spec CONN-DATA-004
   it.each([undefined, null, "not a time"])(
     "leaves a last-updated time of %s absent",
-    (time) => {
-      const last_updated = time as unknown as number;
-      const { result, send } = connectWith([makeSession({ last_updated })]);
-      send("session_added", { session_id: "added", last_updated });
+    async (last_updated) => {
+      const hook = await connect(makeSession("a", { last_updated }));
+      await settle(() =>
+        last().send("session_added", {
+          session: makeSession("b", { last_updated }),
+        }),
+      );
 
-      expect(result.current.sessions.map((s) => s.last_updated)).toEqual([
+      expect(hook.result.current.sessions.map((s) => s.last_updated)).toEqual([
         undefined,
         undefined,
       ]);
     },
   );
+
+  // @spec CONN-LIST-009
+  it.each([
+    ["an unknown name", 'event: something_new\ndata: {"session_id":"a"}\n\n'],
+    ["no name", 'data: {"session_id":"a"}\n\n'],
+    ["broken JSON", "event: snapshot\ndata: {oops\n\n"],
+    ["a null payload", "event: session_removed\ndata: null\n\n"],
+    ["a payload that is not an object", "event: snapshot\ndata: 42\n\n"],
+    ["a snapshot without sessions", "event: snapshot\ndata: {}\n\n"],
+    ["no session", "event: session_added\ndata: {}\n\n"],
+    ["a null session", 'event: session_updated\ndata: {"session":null}\n\n'],
+    [
+      "a session without an ID",
+      'event: session_added\ndata: {"session":{}}\n\n',
+    ],
+    ["no session ID", "event: session_removed\ndata: {}\n\n"],
+  ])("skips an event with %s and reads on", async (_, text) => {
+    const hook = await connect(makeSession("a"));
+
+    await settle(() => last().chunk(text));
+    expect(ids(hook)).toEqual(["a"]);
+
+    await settle(() =>
+      last().send("session_added", { session: makeSession("b") }),
+    );
+    expect(ids(hook)).toEqual(["a", "b"]);
+    expect(hook.result.current.status).toBe("connected");
+    expect(streams).toHaveLength(1);
+  });
+
+  // @spec CONN-LIST-012
+  it("keeps the other sessions when one in a snapshot has no ID", async () => {
+    const nameless = { ...makeSession("x"), session_id: undefined };
+    const hook = await connect(
+      makeSession("a"),
+      nameless,
+      null!,
+      makeSession("b"),
+    );
+
+    expect(ids(hook)).toEqual(["a", "b"]);
+  });
+
+  // @spec CONN-LIST-010
+  it("keeps the last known list until the next snapshot arrives", async () => {
+    const hook = await connect(makeSession("a"));
+
+    await settle(() => last().end());
+    expect(ids(hook)).toEqual(["a"]);
+    await wait(1000);
+    await settle(() => last().answer());
+    expect(ids(hook)).toEqual(["a"]);
+
+    await settle(() =>
+      last().send("snapshot", { claudes: [makeSession("b")] }),
+    );
+    expect(ids(hook)).toEqual(["b"]);
+  });
 });
 
-describe("useBotsignal retry timing", () => {
-  const failAndWait = (ms: number) => {
-    act(() => lastWs().simulateClose());
-    act(() => void vi.advanceTimersByTime(ms));
+describe("useBotsignal reading the stream", () => {
+  const added = (id: string, overrides = {}) =>
+    `event: session_added\ndata: ${JSON.stringify({ session: makeSession(id, overrides) })}\n\n`;
+
+  // @spec CONN-READ-001, CONN-READ-003
+  it.each([
+    ["\\n", "\n"],
+    ["\\r\\n", "\r\n"],
+  ])("reads events that arrive one byte at a time, with %s", async (_, eol) => {
+    const hook = await connect();
+    const text = added("a", { cwd: "/café/🌱" }).replaceAll("\n", eol);
+    const bytes = new TextEncoder().encode(text);
+
+    await settle(() =>
+      bytes.slice(0, -3).forEach((b) => last().chunk(Uint8Array.of(b))),
+    );
+    expect(ids(hook)).toEqual([]);
+
+    await settle(() =>
+      bytes.slice(-3).forEach((b) => last().chunk(Uint8Array.of(b))),
+    );
+    expect(ids(hook)).toEqual(["a"]);
+    expect(hook.result.current.sessions[0].cwd).toBe("/café/🌱");
+  });
+
+  // @spec CONN-READ-002
+  it("applies every event in a chunk, in order", async () => {
+    const hook = await connect();
+
+    await settle(() =>
+      last().chunk(
+        added("a") +
+          added("b") +
+          'event: session_removed\ndata: {"session_id":"a"}\n\n' +
+          added("b", { cwd: "/last" }),
+      ),
+    );
+
+    expect(ids(hook)).toEqual(["b"]);
+    expect(hook.result.current.sessions[0].cwd).toBe("/last");
+  });
+
+  // @spec CONN-READ-004
+  it("ignores comments", async () => {
+    const hook = await connect(makeSession("a"));
+    const before = hook.result.current;
+
+    await settle(() => last().chunk(":\n\n: still here\n\n"));
+
+    expect(hook.result.current).toEqual(before);
+  });
+
+  // @spec CONN-READ-005
+  it("drops an event that the stream ends in the middle of", async () => {
+    const hook = await connect(makeSession("a"));
+
+    await settle(() => {
+      last().chunk(added("b").slice(0, -1));
+      last().end();
+    });
+
+    expect(ids(hook)).toEqual(["a"]);
+  });
+});
+
+describe("useBotsignal retrying", () => {
+  const failAndWait = async (ms: number) => {
+    await settle(() => last().fail());
+    await wait(ms);
   };
 
-  // @spec CONN-SOCK-005
-  it("never waits more than thirty seconds", () => {
-    renderHook(() => useBotsignal({ token: "tok" }));
-    [1000, 2000, 4000, 8000, 16000].forEach(failAndWait);
-    expect(MockWebSocket.instances).toHaveLength(6);
+  // @spec CONN-STREAM-003, CONN-STATUS-003
+  it.each(["end", "fail"] as const)(
+    "reconnects after a second when the stream stops with %s",
+    async (how) => {
+      const { result } = await connect();
 
-    for (const count of [6, 7]) {
-      failAndWait(29999);
-      expect(MockWebSocket.instances).toHaveLength(count);
-      act(() => void vi.advanceTimersByTime(1));
-      expect(MockWebSocket.instances).toHaveLength(count + 1);
+      await settle(() => last()[how]());
+      expect(result.current.status).toBe("reconnecting");
+      await wait(999);
+      expect(streams).toHaveLength(1);
+      await wait(1);
+      expect(streams).toHaveLength(2);
+      expect(result.current.status).toBe("reconnecting");
+
+      await settle(() => last().answer());
+      expect(result.current.status).toBe("connected");
+    },
+  );
+
+  // @spec CONN-STREAM-010
+  it.each<[string, () => void]>([
+    ["a 204", () => last().answer(204)],
+    ["a 403", () => last().answer(403)],
+    ["the 404 of an older botsignal", () => last().answer(404)],
+    ["a 500", () => last().answer(500)],
+    ["a network failure", () => last().fail()],
+  ])("keeps the key and retries after %s", async (_, respond) => {
+    const { result, onKeyRejected } = start();
+
+    await settle(respond);
+    expect(result.current.status).toBe("reconnecting");
+    await wait(1000);
+    await settle(respond);
+    await wait(2000);
+
+    expect(streams).toHaveLength(3);
+    expect(onKeyRejected).not.toHaveBeenCalled();
+  });
+
+  // @spec CONN-STREAM-004, CONN-STREAM-005
+  it("doubles the wait, up to thirty seconds", async () => {
+    start();
+    for (const delay of [1, 2, 4, 8, 16, 30, 30]) {
+      const count = streams.length;
+      await failAndWait(delay * 1000 - 1);
+      expect(streams).toHaveLength(count);
+      await wait(1);
+      expect(streams).toHaveLength(count + 1);
     }
   });
 
-  // @spec CONN-SOCK-006
-  it("goes back to a one second wait after a connection opens", () => {
-    renderHook(() => useBotsignal({ token: "tok" }));
-    [1000, 2000, 4000].forEach(failAndWait);
-    act(() => lastWs().simulateOpen());
-    const count = MockWebSocket.instances.length;
+  // @spec CONN-STREAM-006
+  it("goes back to a one second wait once a stream is accepted", async () => {
+    start();
+    for (const ms of [1000, 2000, 4000]) await failAndWait(ms);
+    await settle(() => last().answer());
 
-    failAndWait(1000);
+    await failAndWait(1000);
 
-    expect(MockWebSocket.instances).toHaveLength(count + 1);
+    expect(streams).toHaveLength(5);
+  });
+
+  // @spec CONN-STREAM-004
+  it("starts again at one second with a new key", async () => {
+    const { rerender } = start();
+    for (const ms of [1000, 2000, 4000]) await failAndWait(ms);
+    rerender({ token: "new" });
+    const count = streams.length;
+
+    await failAndWait(1000);
+
+    expect(streams).toHaveLength(count + 1);
+  });
+
+  // @spec CONN-KEY-005, CONN-STREAM-013
+  it("reports a 401 once and stops retrying", async () => {
+    const { onKeyRejected } = start();
+
+    await settle(() => last().answer(401));
+    await wait(120_000);
+
+    expect(onKeyRejected).toHaveBeenCalledOnce();
+    expect(streams).toHaveLength(1);
+  });
+
+  // @spec CONN-KEY-005, CONN-STREAM-013
+  it("reports a 401 that comes while reconnecting", async () => {
+    const { onKeyRejected } = await connect();
+    await failAndWait(1000);
+
+    await settle(() => last().answer(401));
+    await wait(120_000);
+
+    expect(onKeyRejected).toHaveBeenCalledOnce();
+    expect(streams).toHaveLength(2);
+  });
+});
+
+describe("useBotsignal noticing silence", () => {
+  // @spec CONN-STREAM-014
+  it("gives up on a silent stream and retries once", async () => {
+    const { result } = await connect(makeSession("a"));
+    const silent = last();
+
+    await wait(SILENCE - 1);
+    expect(result.current.status).toBe("connected");
+    await wait(1);
+    expect(result.current.status).toBe("reconnecting");
+    expect(silent.signal?.aborted).toBe(true);
+    await wait(1000);
+
+    expect(streams).toHaveLength(2);
+  });
+
+  // Half an event counts as much as a whole one.
+  // @spec CONN-STREAM-014
+  it.each([":\n\n", "event: sess"])(
+    "starts counting again when %j arrives",
+    async (text) => {
+      const { result } = await connect();
+      for (let i = 0; i < 3; i++) {
+        await wait(SILENCE - 1);
+        await settle(() => last().chunk(text));
+      }
+
+      await wait(SILENCE - 1);
+      expect(result.current.status).toBe("connected");
+      await wait(1);
+      expect(result.current.status).toBe("reconnecting");
+    },
+  );
+
+  // @spec CONN-STREAM-015
+  it("gives up on a request that is not answered", async () => {
+    const { result } = start();
+
+    await wait(SILENCE - 1);
+    expect(result.current.status).toBe("connecting");
+    await wait(1);
+    expect(result.current.status).toBe("reconnecting");
+    expect(last().signal?.aborted).toBe(true);
+    await wait(1000);
+
+    expect(streams).toHaveLength(2);
   });
 });
 
 describe("useBotsignal ending a connection", () => {
-  const hook = () =>
-    renderHook(({ token }) => useBotsignal({ token }), {
-      initialProps: { token: "old" },
-    });
-  type Hook = ReturnType<typeof hook>;
-  const snapshot = (session_id: string) => ({
-    event: "snapshot",
-    data: { claudes: [makeSession({ session_id })] },
-  });
   const endings: [string, (h: Hook) => void, number][] = [
     ["removed", (h) => h.rerender({ token: "" }), 1],
     ["changed", (h) => h.rerender({ token: "new" }), 2],
     ["dropped by leaving the page", (h) => h.unmount(), 1],
   ];
 
-  // @spec CONN-SOCK-008
+  // @spec CONN-STREAM-007
+  it.each(endings)("cancels the stream after the key is %s", async (_, end) => {
+    const hook = await connect();
+    const [stream] = streams;
+    expect(stream.signal?.aborted).toBe(false);
+
+    end(hook);
+
+    expect(stream.signal?.aborted).toBe(true);
+  });
+
+  // @spec CONN-STREAM-007, CONN-STREAM-008
   it.each(endings)(
-    "ignores the old socket after the key is %s",
-    (_, end, sockets) => {
-      const h = hook();
-      const old = lastWs();
-      act(() => old.simulateOpen());
-      end(h);
-      const before = h.result.current;
+    "cancels an unanswered request without a retry after the key is %s",
+    async (_, end, requests) => {
+      const hook = start();
+      const [request] = streams;
 
-      act(() => {
-        old.simulateMessage(snapshot("ghost"));
-        old.simulateClose(1005);
-      });
-      act(() => void vi.advanceTimersByTime(60000));
+      end(hook);
+      const before = hook.result.current;
+      expect(request.signal?.aborted).toBe(true);
+      await wait(SILENCE - 1);
 
-      expect(h.result.current).toEqual(before);
-      expect(MockWebSocket.instances).toHaveLength(sockets);
-      expect(fetchMock).not.toHaveBeenCalled();
+      expect(hook.result.current).toEqual(before);
+      expect(streams).toHaveLength(requests);
     },
   );
 
-  // @spec CONN-SOCK-011
+  // @spec CONN-STREAM-008
+  it.each(endings)(
+    "ignores what an old stream still delivers after the key is %s",
+    async (_, end, requests) => {
+      const hook = await connect();
+      const [old] = streams;
+      old.ignoresCancel = true;
+      end(hook);
+      const before = hook.result.current;
+
+      await settle(() => {
+        old.send("snapshot", { claudes: [makeSession("ghost")] });
+        old.fail();
+      });
+      await wait(SILENCE - 1);
+
+      expect(hook.result.current).toEqual(before);
+      expect(streams).toHaveLength(requests);
+    },
+  );
+
+  // @spec CONN-STREAM-008
+  it.each([200, 401, 500])(
+    "ignores a late %i about a key that has since changed",
+    async (status) => {
+      const hook = start();
+      const [old] = streams;
+      old.ignoresCancel = true;
+      hook.rerender({ token: "new" });
+
+      await settle(() => old.answer(status));
+      await wait(SILENCE - 1);
+
+      expect(hook.result.current.status).toBe("connecting");
+      expect(hook.onKeyRejected).not.toHaveBeenCalled();
+      expect(streams).toHaveLength(2);
+    },
+  );
+
+  // @spec CONN-STREAM-011
   it.each(endings)(
     "cancels a scheduled retry after the key is %s",
-    (_, end, sockets) => {
-      const h = hook();
-      act(() => lastWs().simulateOpen());
-      act(() => lastWs().simulateClose());
-      end(h);
+    async (_, end, requests) => {
+      const hook = await connect();
+      await settle(() => last().fail());
+      end(hook);
 
-      act(() => void vi.advanceTimersByTime(60000));
+      await wait(SILENCE - 1);
 
-      expect(MockWebSocket.instances).toHaveLength(sockets);
+      expect(streams).toHaveLength(requests);
     },
   );
 
   // @spec CONN-LIST-011, CONN-STATUS-001
   it.each(["", "new"])(
     'empties the list and starts over when the key becomes "%s"',
-    (token) => {
-      const h = hook();
-      act(() => {
-        lastWs().simulateOpen();
-        lastWs().simulateMessage(snapshot("a"));
+    async (token) => {
+      const hook = await connect(makeSession("a"));
+
+      hook.rerender({ token });
+
+      expect(hook.result.current).toEqual({
+        sessions: [],
+        status: "connecting",
       });
-
-      h.rerender({ token });
-
-      expect(h.result.current).toEqual({ sessions: [], status: "connecting" });
-    },
-  );
-});
-
-describe("useBotsignal checking the key", () => {
-  const start = () => {
-    const onKeyRejected = vi.fn();
-    const h = renderHook(
-      ({ token }) => useBotsignal({ token, onKeyRejected }),
-      { initialProps: { token: "tok" } },
-    );
-    return { ...h, onKeyRejected };
-  };
-  const close = () => act(async () => lastWs().simulateClose());
-  const wait = (ms: number) =>
-    act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
-
-  // @spec CONN-SOCK-009
-  it("asks the status endpoint when a socket closes without opening", async () => {
-    start();
-    await close();
-
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
-      "http://127.0.0.1:3456/status",
-      expect.objectContaining({ headers: { Authorization: "Bearer tok" } }),
-    );
-  });
-
-  // @spec CONN-SOCK-009
-  it("does not ask when the socket had opened", async () => {
-    start();
-    act(() => lastWs().simulateOpen());
-    await close();
-
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  // @spec CONN-KEY-005, CONN-SOCK-003
-  it("reports a 401 and stops retrying", async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
-    const { onKeyRejected } = start();
-    await close();
-    await wait(60000);
-
-    expect(onKeyRejected).toHaveBeenCalledOnce();
-    expect(MockWebSocket.instances).toHaveLength(1);
-  });
-
-  // @spec CONN-SOCK-010
-  it.each<[string, () => Promise<Response>]>([
-    ["200", async () => new Response(null, { status: 200 })],
-    ["403", async () => new Response(null, { status: 403 })],
-    ["500", async () => new Response(null, { status: 500 })],
-    ["a network failure", () => Promise.reject(new TypeError("failed"))],
-    ["no answer", () => new Promise(() => {})],
-  ])("keeps the key and retries after %s", async (_, answer) => {
-    fetchMock.mockImplementation(answer);
-    const { result, onKeyRejected } = start();
-    await close();
-    expect(result.current.status).toBe("reconnecting");
-    await wait(1000);
-    await close();
-    await wait(2000);
-
-    expect(MockWebSocket.instances).toHaveLength(3);
-    expect(onKeyRejected).not.toHaveBeenCalled();
-  });
-
-  // @spec CONN-KEY-005
-  it("ignores an answer about a key that has since changed", async () => {
-    let answer!: (r: Response) => void;
-    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    const { rerender, onKeyRejected } = start();
-    await close();
-    rerender({ token: "new" });
-
-    await act(async () => answer(new Response(null, { status: 401 })));
-
-    expect(onKeyRejected).not.toHaveBeenCalled();
-  });
-});
-
-describe("useBotsignal keeping the list", () => {
-  const connected = () => {
-    const { result } = renderHook(() => useBotsignal({ token: "tok" }));
-    act(() => {
-      lastWs().simulateOpen();
-      lastWs().simulateMessage({
-        event: "snapshot",
-        data: { claudes: [makeSession()] },
-      });
-    });
-    return result;
-  };
-
-  // @spec CONN-LIST-007
-  it("ignores state_changed for an unknown session", () => {
-    const result = connected();
-    const before = result.current.sessions;
-
-    act(() =>
-      lastWs().simulateMessage({
-        event: "state_changed",
-        data: { session_id: "unknown", state: "idle" },
-      }),
-    );
-
-    expect(result.current.sessions).toEqual(before);
-  });
-
-  // @spec CONN-LIST-009
-  it.each(["not json", "", "null", "42", '{"event":"new_thing","data":{}}'])(
-    "ignores the message %j and stays connected",
-    (data) => {
-      const result = connected();
-      const before = result.current;
-
-      act(() => lastWs().onmessage?.(new MessageEvent("message", { data })));
-
-      expect(result.current).toEqual(before);
-      expect(lastWs().close).not.toHaveBeenCalled();
     },
   );
 
-  // @spec CONN-LIST-010
-  it("keeps the last known list until a new snapshot arrives", () => {
-    const result = connected();
-    const before = result.current.sessions;
+  // @spec CONN-STREAM-007, CONN-LIST-011
+  it.each([{ host: "localhost" }, { port: 4000 }])(
+    "starts over at the new address when given %o",
+    async (address) => {
+      const { result, rerender } = renderHook(
+        (at: { host?: string; port?: number }) =>
+          useBotsignal({ token: "tok", ...at }),
+        { initialProps: {} },
+      );
+      await settle(() => {
+        last().answer();
+        last().send("snapshot", { claudes: [makeSession("a")] });
+      });
+      const [old] = streams;
 
-    act(() => lastWs().simulateClose());
-    expect(result.current).toEqual({
-      sessions: before,
-      status: "reconnecting",
-    });
+      rerender(address);
 
-    act(() => void vi.advanceTimersByTime(1000));
-    act(() => lastWs().simulateClose());
-    expect(result.current.sessions).toEqual(before);
-  });
+      expect(old.signal?.aborted).toBe(true);
+      expect(result.current).toEqual({ sessions: [], status: "connecting" });
+      const { host = "127.0.0.1", port = 3456 } = { ...address } as {
+        host?: string;
+        port?: number;
+      };
+      expect(last().url).toBe(`http://${host}:${port}/events`);
+    },
+  );
 });

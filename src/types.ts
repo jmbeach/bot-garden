@@ -27,37 +27,12 @@ export type SessionPayload = Omit<Session, "last_updated"> & {
 
 export type ConnectionStatus = "connecting" | "connected" | "reconnecting";
 
-export interface SnapshotEvent {
-  event: "snapshot";
-  data: { claudes: SessionPayload[] };
+/**
+ * What an event from botsignal may carry, depending on its name. Nothing here
+ * has been checked yet.
+ */
+export interface EventPayload {
+  claudes?: unknown;
+  session?: unknown;
+  session_id?: unknown;
 }
-
-export interface SessionAddedEvent {
-  event: "session_added";
-  data: { session: SessionPayload };
-}
-
-export interface SessionUpdatedEvent {
-  event: "session_updated";
-  data: { session: SessionPayload };
-}
-
-export interface SessionRemovedEvent {
-  event: "session_removed";
-  data: { session_id: string };
-}
-
-export interface StateChangedEvent {
-  event: "state_changed";
-  data: {
-    session_id: string;
-    state: string;
-  };
-}
-
-export type BotsignalEvent =
-  | SnapshotEvent
-  | SessionAddedEvent
-  | SessionUpdatedEvent
-  | SessionRemovedEvent
-  | StateChangedEvent;

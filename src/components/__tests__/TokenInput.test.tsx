@@ -36,6 +36,7 @@ afterEach(() => {
 // cg-h7xt: Token input and localStorage persistence
 // =============================================================================
 describe('cg-h7xt: TokenInput component', () => {
+  // @spec CONN-KEY-001
   it('renders a token input form when no token is stored', () => {
     const onConnect = vi.fn();
     render(<TokenInput onConnect={onConnect} />);
@@ -60,6 +61,7 @@ describe('cg-h7xt: TokenInput component', () => {
     expect(onConnect).toHaveBeenCalledWith('my-secret-token');
   });
 
+  // @spec CONN-KEY-003
   it('auto-connects with a stored token on mount', () => {
     localStorageMock.getItem.mockReturnValueOnce('stored-token');
     const onConnect = vi.fn();

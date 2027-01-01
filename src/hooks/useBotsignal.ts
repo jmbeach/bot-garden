@@ -1,10 +1,10 @@
 import { useState, useEffect, useEffectEvent } from "react";
-import { isKeyRejected } from "../api/keyCheck";
+import { readEventStream } from "../api/eventStream";
 import type {
+  ConnectionStatus,
+  EventPayload,
   Session,
   SessionPayload,
-  ConnectionStatus,
-  BotsignalEvent,
 } from "../types";
 
 interface UseBotsignalOptions {
@@ -26,8 +26,48 @@ function toSession(payload: SessionPayload): Session {
   return { ...payload, last_updated: Number.isNaN(time) ? undefined : time };
 }
 
-// @spec CONN-SOCK-003, CONN-SOCK-005, CONN-SOCK-006, CONN-SOCK-008, CONN-SOCK-009, CONN-SOCK-010, CONN-SOCK-011
-// @spec CONN-KEY-005, CONN-STATUS-001, CONN-LIST-007, CONN-LIST-009, CONN-LIST-010, CONN-LIST-011
+const isSession = (value: unknown): value is SessionPayload =>
+  typeof (value as SessionPayload | null)?.session_id === "string";
+
+/** What an event does to the list, or undefined if the event is unusable. */
+// @spec CONN-LIST-001, CONN-LIST-002, CONN-LIST-003, CONN-LIST-004, CONN-LIST-005
+// @spec CONN-LIST-008, CONN-LIST-009, CONN-LIST-012
+function readChange(
+  name: string | undefined,
+  data: string,
+): ((held: Session[]) => Session[]) | undefined {
+  let payload: EventPayload | null;
+  try {
+    payload = JSON.parse(data);
+  } catch {
+    return;
+  }
+  // Valid JSON can still be null.
+  const { claudes, session, session_id } = payload ?? {};
+  switch (name) {
+    case "snapshot": {
+      if (!Array.isArray(claudes)) return;
+      const sessions = claudes.filter(isSession).map(toSession);
+      return () => sessions;
+    }
+    case "session_added":
+    case "session_updated": {
+      if (!isSession(session)) return;
+      const changed = toSession(session);
+      return (held) => [
+        ...held.filter((s) => s.session_id !== changed.session_id),
+        changed,
+      ];
+    }
+    case "session_removed":
+      if (typeof session_id !== "string") return;
+      return (held) => held.filter((s) => s.session_id !== session_id);
+  }
+}
+
+// @spec CONN-STREAM-002, CONN-STREAM-003, CONN-STREAM-004, CONN-STREAM-005, CONN-STREAM-006
+// @spec CONN-STREAM-007, CONN-STREAM-008, CONN-STREAM-010, CONN-STREAM-011, CONN-STREAM-013
+// @spec CONN-KEY-005, CONN-STATUS-001, CONN-STATUS-002, CONN-STATUS-003, CONN-LIST-010, CONN-LIST-011
 export function useBotsignal({
   token,
   host = "127.0.0.1",
@@ -42,95 +82,40 @@ export function useBotsignal({
     if (!token) return;
 
     const stopped = new AbortController();
-    let ws: WebSocket;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
 
-    function connect() {
-      let opened = false;
-      ws = new WebSocket(`ws://${host}:${port}/ws?token=${token}`);
-
-      ws.onopen = () => {
-        opened = true;
-        failures = 0;
-        setStatus("connected");
-      };
-
-      ws.onmessage = (ev: MessageEvent) => {
-        let event: BotsignalEvent;
-        try {
-          event = JSON.parse(ev.data);
-        } catch {
-          return;
-        }
-        // Valid JSON can still be null.
-        switch (event?.event) {
-          case "snapshot":
-            setSessions(event.data.claudes.map(toSession));
-            break;
-          case "session_added":
-          case "session_updated": {
-            // @spec CONN-LIST-002, CONN-LIST-003, CONN-LIST-004, CONN-LIST-005
-            const session = toSession(event.data.session);
-            setSessions((prev) => [
-              ...prev.filter((s) => s.session_id !== session.session_id),
-              session,
-            ]);
-            break;
-          }
-          case "session_removed":
-            setSessions((prev) =>
-              prev.filter((s) => s.session_id !== event.data.session_id),
-            );
-            break;
-          case "state_changed":
-            setSessions((prev) =>
-              prev.map((s) =>
-                s.session_id === event.data.session_id
-                  ? {
-                      ...s,
-                      current_state: event.data.state,
-                      last_updated: Date.now(),
-                    }
-                  : s,
-              ),
-            );
-            break;
-        }
-      };
-
-      ws.onclose = () => {
-        setStatus("reconnecting");
-        retry = setTimeout(connect, Math.min(1000 * 2 ** failures, 30000));
-        failures += 1;
-        // The retry does not wait for the answer, which may never come.
-        if (!opened) checkKey();
-      };
-    }
-
-    async function checkKey() {
-      const rejected = await isKeyRejected(
+    async function connect() {
+      const { keyRejected } = await readEventStream(
         `http://${host}:${port}`,
         token,
         stopped.signal,
+        {
+          onOpen: () => {
+            failures = 0;
+            setStatus("connected");
+          },
+          onEvent: (name, data) => {
+            const change = readChange(name, data);
+            if (change) setSessions(change);
+          },
+        },
       );
-      if (!rejected || stopped.signal.aborted) return;
-      stop();
-      reportRejectedKey();
-    }
-
-    function stop() {
-      stopped.abort();
-      clearTimeout(retry);
-      // The browser reports the close later, when it must have no effect.
-      ws.onopen = ws.onmessage = ws.onclose = null;
-      ws.close();
+      if (stopped.signal.aborted) return;
+      if (keyRejected) {
+        reportRejectedKey();
+        return;
+      }
+      setStatus("reconnecting");
+      retry = setTimeout(connect, Math.min(1000 * 2 ** failures, 30000));
+      failures += 1;
     }
 
     connect();
 
     return () => {
-      stop();
+      stopped.abort();
+      clearTimeout(retry);
       setSessions([]);
       setStatus("connecting");
     };

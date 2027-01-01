@@ -15,7 +15,7 @@ Bot Garden connects to the [botsignal](https://github.com/jmbeach/botsignal) dae
 
 ## Getting started
 
-You need Node.js 20.19+, 22.12+, or 24+, and [botsignal](https://github.com/jmbeach/botsignal#readme) installed with its Claude Code hooks set up.
+You need Node.js 20.19+, 22.12+, or 24+, and [botsignal](https://github.com/jmbeach/botsignal#readme) installed with its Claude Code hooks set up. botsignal must include [PR 89](https://github.com/jmbeach/botsignal/pull/89), which added the `GET /events` stream. The dashboard cannot connect to older versions.
 
 1. Generate an API key, then start the daemon:
 
