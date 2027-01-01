@@ -44,6 +44,10 @@ Some text sits directly on the floral pattern, with no card behind it. The patte
 
 1. A way back to following the operating system after choosing a theme.
 
+## Relies on
+
+- Tests of the whole page receive sessions through the fake event stream (`connection` § Fake event stream for tests). Pinned by "changes every card's theme after cards have come and gone" in `src/__tests__/LiveSessions.test.tsx`.
+
 ## References
 
 - [High-level design](../../high-level-design.md): plain React state, and saved values follow the project's name.

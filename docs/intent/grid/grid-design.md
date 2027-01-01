@@ -61,8 +61,9 @@ Cards show things that change with time alone, such as how long ago a session wa
 ## Relies on
 
 - The colors of the empty message are chosen against the light and dark versions of the pattern (`theme` § Backdrop, THEME-BACKDROP-002 and THEME-BACKDROP-004). Pinned by "is readable over every color of the light backdrop" and "is readable over every color of the dark backdrop" in `src/__tests__/EmptyMessage.test.tsx`.
-- Order uses each session's state and last-updated time as `connection` supplies them, including absent values (`connection` § Keeping the session list, CONN-DATA-001 to CONN-DATA-004). Pinned by "moves a card as soon as its session changes" and "shows a session that arrives with nothing but its ID" in `src/__tests__/LiveSessions.test.tsx`.
+- Order uses each session's state and last-updated time as `connection` supplies them, including absent values (`connection` § Keeping the session list, CONN-DATA-001, CONN-DATA-002, and CONN-DATA-004). Pinned by "moves a card as soon as its session changes" and "shows a session that arrives with nothing but its ID" in `src/__tests__/LiveSessions.test.tsx`.
 - The empty message depends on the connection status (`connection` § Connection lifecycle, CONN-STATUS-001 to CONN-STATUS-003). Pinned by "says there are no sessions only once botsignal has connected" in `src/__tests__/LiveSessions.test.tsx`.
+- Tests of the whole page receive sessions through the fake event stream (`connection` § Fake event stream for tests). Pinned by "moves a card as soon as its session changes", "shows a session that arrives with nothing but its ID", and "says there are no sessions only once botsignal has connected" in `src/__tests__/LiveSessions.test.tsx`.
 
 ## References
 

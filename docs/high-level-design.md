@@ -6,7 +6,7 @@ Someone running several coding agent sessions at once, usually across tmux panes
 
 ## Approach
 
-Bot Garden is a single-page web dashboard that shows every running agent session as a card and updates as sessions change. It gets its data from [botsignal](https://github.com/jmbeach/botsignal), a daemon on the same machine that tracks sessions and streams their changes over a WebSocket. Bot Garden decides how sessions are presented. botsignal decides what is true about them, including which agents are supported. Today that is Claude Code.
+Bot Garden is a single-page web dashboard that shows every running agent session as a card and updates as sessions change. It gets its data from [botsignal](https://github.com/jmbeach/botsignal), a daemon on the same machine that tracks sessions and streams their changes as they happen. Bot Garden decides how sessions are presented. botsignal decides what is true about them, including which agents are supported. Today that is Claude Code.
 
 ## Target Users
 
@@ -47,7 +47,7 @@ flowchart LR
 
 | Component | Responsibility |
 |---|---|
-| `connection` | The API key, the WebSocket and its reconnection, turning events into the current list of sessions, connection status, and requests sent to botsignal |
+| `connection` | The API key, the event stream and its reconnection, turning events into the current list of sessions, connection status, and requests sent to botsignal |
 | `grid` | Which order sessions appear in, how cards are laid out, the empty state, and the shared refresh timer |
 | `card` | How one session looks: state colors, idle fade, permission mode, last-updated time, and the Navigate button |
 | `transcript` | Which part of a session's recent transcript to show, and how that text is presented |
@@ -71,7 +71,7 @@ Two alternatives were rejected. A reader in the dashboard for each agent would n
 
 ### Updates are pushed, never polled
 
-Session changes arrive over a WebSocket that botsignal keeps open. Polling its status endpoint would be simpler to recover from failures, but a waiting session would show up late or the daemon would be queried constantly. The cost is that the dashboard must handle every event botsignal sends and reconnect when the stream drops.
+Session changes arrive as Server-Sent Events on a response that botsignal keeps open. Polling its status endpoint would be simpler to recover from failures, but a waiting session would show up late or the daemon would be queried constantly. The cost is that the dashboard must handle every event botsignal sends and reconnect when the stream drops.
 
 ### No server of its own
 

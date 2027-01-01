@@ -1,19 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import App from "../App";
+import { fakeEvents, settle, type FakeStream } from "../test/fakeEvents";
 
-// Drives the whole page with the messages botsignal sends.
+// Drives the whole page with the events botsignal sends.
 
-let socket: FakeSocket;
-class FakeSocket {
-  onopen: (() => void) | null = null;
-  onmessage: ((ev: { data: string }) => void) | null = null;
-  onclose: (() => void) | null = null;
-  close = vi.fn();
-  constructor() {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    socket = this;
-  }
-}
+let streams: FakeStream[];
+let other: typeof fetch;
 
 const session = (session_id: string, overrides = {}) => ({
   session_id,
@@ -28,7 +20,7 @@ const session = (session_id: string, overrides = {}) => ({
 });
 
 const send = (event: string, data: object) =>
-  act(() => socket.onmessage?.({ data: JSON.stringify({ event, data }) }));
+  settle(() => streams[0].send(event, data));
 
 const cards = () => screen.getAllByTestId("session-tile");
 const order = () =>
@@ -50,16 +42,19 @@ function storeKey(theme: "light" | "dark") {
   });
 }
 
-function open(theme: "light" | "dark", claudes: object[]) {
+async function open(theme: "light" | "dark", claudes: object[]) {
   storeKey(theme);
   render(<App />);
-  act(() => socket.onopen?.());
-  send("snapshot", { claudes });
+  await settle(() => streams[0].answer());
+  await send("snapshot", { claudes });
 }
 
 beforeEach(() => {
   document.documentElement.classList.remove("dark");
-  vi.stubGlobal("WebSocket", FakeSocket);
+  other = () => new Promise(() => {});
+  const botsignal = fakeEvents((...request) => other(...request));
+  streams = botsignal.streams;
+  vi.stubGlobal("fetch", botsignal.fetch);
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -73,11 +68,11 @@ afterEach(() => {
 
 describe("live sessions", () => {
   // @spec THEME-PAGE-001
-  it("changes every card's theme after cards have come and gone", () => {
-    open("dark", [session("a")]);
-    send("session_added", { session: session("b") });
-    send("session_added", { session: session("c") });
-    send("session_removed", { session_id: "a" });
+  it("changes every card's theme after cards have come and gone", async () => {
+    await open("dark", [session("a")]);
+    await send("session_added", { session: session("b") });
+    await send("session_added", { session: session("c") });
+    await send("session_removed", { session_id: "a" });
     const dark = color("/work/b");
 
     fireEvent.click(screen.getByTestId("theme-toggle"));
@@ -88,26 +83,28 @@ describe("live sessions", () => {
   });
 
   // @spec GRID-ORDER-006
-  it("moves a card as soon as its session changes", () => {
-    open("light", [
+  it("moves a card as soon as its session changes", async () => {
+    await open("light", [
       session("a", { current_state: "active" }),
       session("b", { current_state: "idle" }),
     ]);
     expect(order()).toEqual(["/work/a", "/work/b"]);
 
-    send("state_changed", { session_id: "b", state: "waiting_for_user" });
+    await send("session_updated", {
+      session: session("b", { current_state: "waiting_for_user" }),
+    });
     expect(order()).toEqual(["/work/b", "/work/a"]);
 
-    send("session_updated", {
+    await send("session_updated", {
       session: session("a", { current_state: "waiting_for_permission" }),
     });
-    send("session_updated", { session: session("b") });
+    await send("session_updated", { session: session("b") });
     expect(order()).toEqual(["/work/a", "/work/b"]);
   });
 
   // @spec GRID-ORDER-005, CARD-ID-003, CARD-STATE-007, CARD-MODE-003, CARD-AGE-004
-  it("shows a session that arrives with nothing but its ID", () => {
-    open("light", [
+  it("shows a session that arrives with nothing but its ID", async () => {
+    await open("light", [
       session("bare", {
         cwd: null,
         permission_mode: null,
@@ -125,13 +122,13 @@ describe("live sessions", () => {
   });
 
   // @spec TRANSCRIPT-PICK-001
-  it("updates the preview when botsignal sends new transcript entries", () => {
+  it("updates the preview when botsignal sends new transcript entries", async () => {
     const words = (content: string) => [
       { type: "assistant", message: { content } },
     ];
-    open("light", [session("a", { last_lines: words("Starting") })]);
+    await open("light", [session("a", { last_lines: words("Starting") })]);
 
-    send("session_updated", {
+    await send("session_updated", {
       session: session("a", { last_lines: words("All done") }),
     });
 
@@ -142,12 +139,12 @@ describe("live sessions", () => {
 
   // Pins the grid's reliance on the connection status.
   // @spec GRID-EMPTY-002
-  it("says there are no sessions only once botsignal has connected", () => {
+  it("says there are no sessions only once botsignal has connected", async () => {
     storeKey("light");
     render(<App />);
     expect(screen.getByText(/waiting for botsignal/i)).toBeInTheDocument();
 
-    act(() => socket.onopen?.());
+    await settle(() => streams[0].answer());
     expect(screen.getByText(/no active sessions/i)).toBeInTheDocument();
     expect(screen.queryByText(/waiting for botsignal/i)).toBeNull();
   });
@@ -157,9 +154,9 @@ describe("live sessions", () => {
   it.each([
     ["refuses", () => Promise.resolve(new Response("{}", { status: 422 }))],
     ["does not answer", () => Promise.reject(new TypeError("no answer"))],
-  ])("says on the card when botsignal %s", async (_, fetch) => {
-    vi.stubGlobal("fetch", vi.fn(fetch));
-    open("light", [session("a", { tmux_pane: "%5" })]);
+  ])("says on the card when botsignal %s", async (_, navigate) => {
+    other = navigate;
+    await open("light", [session("a", { tmux_pane: "%5" })]);
 
     fireEvent.click(screen.getByTestId("navigate-button"));
 

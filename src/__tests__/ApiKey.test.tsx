@@ -1,28 +1,18 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import App from "../App";
+import { fakeEvents, settle, type FakeStream } from "../test/fakeEvents";
 
 const KEY = "bot-garden-token";
 const OLD_KEY = "claude-garden-token";
 
-let sockets: FakeSocket[];
-let urls: string[];
+let streams: FakeStream[];
 let store: Record<string, string>;
-class FakeSocket {
-  onopen: (() => void) | null = null;
-  onmessage: ((ev: { data: string }) => void) | null = null;
-  onclose: (() => void) | null = null;
-  close = vi.fn();
-  constructor(url: string) {
-    urls.push(url);
-    sockets.push(this);
-  }
-}
 
 beforeEach(() => {
-  sockets = [];
-  urls = [];
   store = { [KEY]: "key" };
-  vi.stubGlobal("WebSocket", FakeSocket);
+  const botsignal = fakeEvents();
+  streams = botsignal.streams;
+  vi.stubGlobal("fetch", botsignal.fetch);
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => store[k] ?? null,
     setItem: (k: string, v: string) => void (store[k] = v),
@@ -33,17 +23,14 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => new Response(null, { status: 401 })),
-  );
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const failToOpen = () => act(async () => sockets.at(-1)?.onclose?.());
+const rejectKey = () => settle(() => streams.at(-1)!.answer(401));
+const keysSent = () => streams.map((s) => s.headers.get("Authorization"));
 
 describe("API key", () => {
   // @spec CONN-STATUS-001
@@ -55,9 +42,9 @@ describe("API key", () => {
   });
 
   // @spec CONN-KEY-004
-  it("forgets the key and shows the form on Disconnect", () => {
+  it("forgets the key and shows the form on Disconnect", async () => {
     render(<App />);
-    act(() => sockets[0].onopen?.());
+    await settle(() => streams[0].answer());
 
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
 
@@ -69,7 +56,7 @@ describe("API key", () => {
   // @spec CONN-KEY-005
   it("forgets a rejected key and says so on the form", async () => {
     render(<App />);
-    await failToOpen();
+    await rejectKey();
 
     expect(store).not.toHaveProperty(KEY);
     expect(screen.getByLabelText("Token")).toBeInTheDocument();
@@ -79,14 +66,14 @@ describe("API key", () => {
   // @spec CONN-KEY-002, CONN-KEY-004
   it("connects with the next key, and drops the message on Disconnect", async () => {
     render(<App />);
-    await failToOpen();
+    await rejectKey();
 
     fireEvent.change(screen.getByLabelText("Token"), {
       target: { value: "better" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     expect(store[KEY]).toBe("better");
-    expect(sockets).toHaveLength(2);
+    expect(keysSent()).toEqual(["Bearer key", "Bearer better"]);
 
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -98,7 +85,7 @@ describe("API key", () => {
     render(<App />);
 
     expect(store).toEqual({ [KEY]: "old" });
-    expect(urls).toEqual([expect.stringMatching(/token=old$/)]);
+    expect(keysSent()).toEqual(["Bearer old"]);
   });
 
   // @spec CONN-KEY-007
@@ -107,7 +94,7 @@ describe("API key", () => {
     render(<App />);
 
     expect(store).toEqual({ [KEY]: "new" });
-    expect(urls).toEqual([expect.stringMatching(/token=new$/)]);
+    expect(keysSent()).toEqual(["Bearer new"]);
   });
 
   // The old entry is written again after loading, as a page still running the
@@ -121,7 +108,7 @@ describe("API key", () => {
           screen.getByRole("button", { name: "Disconnect" }),
         ),
     },
-    { how: "a rejected key", forget: failToOpen },
+    { how: "a rejected key", forget: rejectKey },
   ])("leaves no key under either name after $how", async ({ forget }) => {
     render(<App />);
     store[OLD_KEY] = "old";

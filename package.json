@@ -12,6 +12,7 @@
     "test:watch": "nodemon --ext ts,tsx --watch src --exec 'vitest --no-color 2>&1 | tee watch-tests.log; echo \"Test run finished: $(date +%Y-%m-%dT%H:%M:%S)\" >> watch-tests.log'"
   },
   "dependencies": {
+    "eventsource-parser": "^3.1.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
